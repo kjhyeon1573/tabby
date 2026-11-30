@@ -559,7 +559,8 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
         }
         let short = status.detailShort
         if (short === undefined) {
-            const idx = detail.lastIndexOf('/')
+            // Windows paths (psmux panes) are separated by backslashes
+            const idx = Math.max(detail.lastIndexOf('/'), detail.lastIndexOf('\\'))
             short = idx < 0 || idx === detail.length - 1 ? detail : detail.slice(idx + 1)
         }
         const at = detail.indexOf(short)
