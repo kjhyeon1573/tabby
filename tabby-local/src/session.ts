@@ -1,4 +1,6 @@
 import * as fs from 'mz/fs'
+import * as nodePath from 'path'
+import { statSync } from 'fs'
 import { Injector } from '@angular/core'
 import { HostAppService, ConfigService, WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, isWindowsBuild, Platform, BootstrapData, BOOTSTRAP_DATA, LogService } from 'tabby-core'
 import { BaseSession } from 'tabby-terminal'
@@ -18,7 +20,35 @@ function usableCWD (path?: string|null): string|undefined {
     return path
 }
 
-const windowsDirectoryRegex = /([a-zA-Z]:[^\:\[\]\?\"\<\>\|]+)/mi
+/**
+ * node-pty looks a Windows command up in PATH by its exact file name, so `tmux` or `psmux`
+ * (as a profile written on macOS or Linux names it) is "File not found" even though
+ * `psmux.exe` is on PATH. Resolves such a bare name the way the shell would, through PATHEXT.
+ */
+function resolveWindowsCommand (command: string, env: Record<string, any>): string {
+    if (!command || /[\\/]/.test(command) || nodePath.extname(command)) {
+        return command
+    }
+    const lookup = (name: string): string|undefined => {
+        const key = Object.keys(env).find(x => x.toLowerCase() === name)
+        return key ? String(env[key] ?? '') : undefined
+    }
+    const pathExtensions = (lookup('pathext') ?? '').split(';').filter(x => x)
+    const extensions = pathExtensions.length ? pathExtensions : ['.COM', '.EXE', '.BAT', '.CMD']
+    for (const dir of (lookup('path') ?? '').split(';').filter(x => x)) {
+        for (const extension of extensions) {
+            const candidate = nodePath.join(dir, command + extension)
+            try {
+                if (statSync(candidate).isFile()) {
+                    return candidate
+                }
+            } catch { }
+        }
+    }
+    return command
+}
+
+const windowsDirectoryRegex =/([a-zA-Z]:[^\:\[\]\?\"\<\>\|]+)/mi
 
 function mergeEnv (...envs) {
     const result = {}
@@ -120,16 +150,18 @@ export class Session extends BaseSession {
                 useConptyDll: this.config.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED),
             }
 
+            const command = this.hostApp.platform === Platform.Windows ? resolveWindowsCommand(options.command, env) : options.command
+
             try {
                 try {
-                    pty = await this.ptyInterface.spawn(options.command, args, ptyOptions)
+                    pty = await this.ptyInterface.spawn(command, args, ptyOptions)
                 } catch (error) {
                     if (!ptyOptions.useConptyDll) {
                         throw error
                     }
                     // A missing or blocked conpty.dll must not cost the user their terminal
                     this.logger.warn('Bundled ConPTY failed, retrying with the built-in one:', error)
-                    pty = await this.ptyInterface.spawn(options.command, args, { ...ptyOptions, useConptyDll: false })
+                    pty = await this.ptyInterface.spawn(command, args, { ...ptyOptions, useConptyDll: false })
                 }
             } catch (error) {
                 this.logger.error('Could not spawn the shell:', error)
