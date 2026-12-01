@@ -57,6 +57,9 @@ const EXEC_OPTIONS = { windowsHide: true }
 /** How long a process listing is reused; listing takes most of a second on Windows */
 const PROCESS_LIST_TTL_MS = process.platform === 'win32' ? 5000 : 0
 
+/** localStorage key for the last known directory of each tmux session */
+const SESSION_PATHS_KEY = 'tmuxSessionPaths'
+
 /** Foreground commands that mean the pane is idle at a prompt */
 const SHELL_COMMANDS = new Set([
     'bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'xonsh', 'elvish', 'pwsh', 'tmux',
@@ -322,7 +325,36 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
                 }
             }
         }
+        this.rememberSessionPaths(sessions)
         return sessions
+    }
+
+    /** session name -> directory of its active pane when last seen; survives the session itself */
+    private rememberSessionPaths (sessions: Map<string, TmuxSessionInfo>): void {
+        const paths = this.loadSessionPaths()
+        let changed = false
+        for (const [name, info] of sessions) {
+            if (info.cwd && paths[name] !== info.cwd) {
+                paths[name] = info.cwd
+                changed = true
+            }
+        }
+        if (changed) {
+            try {
+                window.localStorage.setItem(SESSION_PATHS_KEY, JSON.stringify(paths))
+            } catch {
+                // storage unavailable: the paths are a convenience only
+            }
+        }
+    }
+
+    private loadSessionPaths (): Record<string, string> {
+        try {
+            const stored = JSON.parse(window.localStorage.getItem(SESSION_PATHS_KEY) ?? '{}')
+            return typeof stored === 'object' && stored !== null ? stored : {}
+        } catch {
+            return {}
+        }
     }
 
     private listProcesses (): Promise<ProcessInfo[]> {
@@ -436,6 +468,15 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
             // A tmux client's directory only matters when it has to create the session, and then the
             // saved one should win: let continuum restore first and never inherit the active tab's cwd.
             await ensureTmuxRestored(profile.options.command, text => this.notifications.info(this.translate.instant(text)))
+            if (!profile.options.cwd) {
+                // The session is gone (exited, not in the saved state): start it again where it was
+                // last seen, which is what the sidebar showed for it before it went away.
+                const session = this.getTmuxSessionName(profile) ?? ''
+                this.tmuxSessionsCache = null
+                if (!(await this.listTmuxSessions(profile.options.command)).has(session)) {
+                    profile.options.cwd = this.loadSessionPaths()[session] ?? null
+                }
+            }
         } else if (!profile.options.cwd && this.config.store.terminal.newTabInheritsCWD) {
             if (this.app.activeTab instanceof TerminalTabComponent && this.app.activeTab.session) {
                 profile.options.cwd = await this.app.activeTab.session.getWorkingDirectory() ?? null
