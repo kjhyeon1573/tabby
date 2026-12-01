@@ -5,6 +5,7 @@ export class TerminalConfigProvider extends ConfigProvider {
     defaults = {
         terminal: {
             autoOpen: true,
+            newTabInheritsCWD: true,
             useConPTY: true,
             environment: {},
             setComSpec: false,

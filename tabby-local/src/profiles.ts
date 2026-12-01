@@ -3,10 +3,11 @@ import { execFile } from 'mz/child_process'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import deepClone from 'clone-deep'
 import { Injectable, Inject } from '@angular/core'
-import { ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, AppService, PartialProfile, ProfileStatus } from 'tabby-core'
+import { ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, AppService, PartialProfile, ProfileStatus, NotificationsService, TranslateService } from 'tabby-core'
 import { TerminalTabComponent } from './components/terminalTab.component'
 import { LocalProfileSettingsComponent } from './components/localProfileSettings.component'
 import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
+import { isTmuxProfile, ensureTmuxRestored } from './tmux'
 
 interface TmuxSessionInfo {
     cwd: string
@@ -83,6 +84,8 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     constructor (
         private app: AppService,
         private config: ConfigService,
+        private notifications: NotificationsService,
+        private translate: TranslateService,
         @Inject(ShellProvider) private shellProviders: ShellProvider[],
     ) {
         super()
@@ -311,7 +314,11 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     async getNewTabParameters (profile: LocalProfile): Promise<NewTabParameters<TerminalTabComponent>> {
         profile = deepClone({ ...profile })
 
-        if (!profile.options.cwd) {
+        if (isTmuxProfile(profile)) {
+            // A tmux client's directory only matters when it has to create the session, and then the
+            // saved one should win: let continuum restore first and never inherit the active tab's cwd.
+            await ensureTmuxRestored(profile.options.command, text => this.notifications.info(this.translate.instant(text)))
+        } else if (!profile.options.cwd && this.config.store.terminal.newTabInheritsCWD) {
             if (this.app.activeTab instanceof TerminalTabComponent && this.app.activeTab.session) {
                 profile.options.cwd = await this.app.activeTab.session.getWorkingDirectory() ?? null
             }

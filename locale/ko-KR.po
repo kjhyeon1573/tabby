@@ -2606,6 +2606,15 @@ msgstr "필터 또는 주소 입력"
 msgid "Input bar"
 msgstr "입력 바"
 
+msgid "Open new tabs in the current tab's directory"
+msgstr "새 탭을 현재 탭의 디렉터리에서 열기"
+
+msgid "When off, new tabs start in the profile's working directory (your home directory by default). tmux profiles never inherit it."
+msgstr "끄면 새 탭이 프로파일의 작업 디렉터리(기본값은 홈)에서 시작합니다. tmux 프로파일은 어떤 경우에도 물려받지 않습니다."
+
+msgid "Restoring saved tmux sessions…"
+msgstr "저장된 tmux 세션을 복원하는 중…"
+
 msgid "Send"
 msgstr "보내기"
 

@@ -1,5 +1,15 @@
 h3.mb-3(translate) Shell
 
+.form-line
+    .header
+        .title(translate) Open new tabs in the current tab's directory
+        .description(translate) When off, new tabs start in the profile's working directory (your home directory by default). tmux profiles never inherit it.
+
+    toggle(
+        [(ngModel)]='config.store.terminal.newTabInheritsCWD',
+        (ngModelChange)='config.save()'
+    )
+
 .form-line(*ngIf='isConPTYAvailable')
     .header
         .title(translate) Use bundled ConPTY
