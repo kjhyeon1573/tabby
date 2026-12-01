@@ -2606,6 +2606,15 @@ msgstr "フィルター、またはアドレスを入力"
 msgid "Input bar"
 msgstr "入力バー"
 
+msgid "Open new tabs in the current tab's directory"
+msgstr "新しいタブを現在のタブのディレクトリで開く"
+
+msgid "When off, new tabs start in the profile's working directory (your home directory by default). tmux profiles never inherit it."
+msgstr "オフにすると、新しいタブはプロファイルの作業ディレクトリ（既定ではホーム）で開始します。tmux プロファイルは常に引き継ぎません。"
+
+msgid "Restoring saved tmux sessions…"
+msgstr "保存された tmux セッションを復元しています…"
+
 msgid "Send"
 msgstr "送信"
 
