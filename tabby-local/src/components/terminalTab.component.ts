@@ -4,7 +4,7 @@ import { BaseTabProcess, WIN_BUILD_CONPTY_SUPPORTED, isWindowsBuild, GetRecovery
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 import { LocalProfile, SessionOptions, UACService } from '../api'
 import { Session } from '../session'
-import { isTmuxProfile } from '../tmux'
+import { LocalProfilesService } from '../profiles'
 
 /** @hidden */
 @Component({
@@ -77,9 +77,10 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
     }
 
     async getRecoveryToken (options?: GetRecoveryTokenOptions): Promise<any> {
-        // For a tmux client the pty's cwd is just where it was launched from; saving it would make a
-        // recovered tab create the session there after a reboot instead of in its restored directory.
-        const cwd = this.session && !isTmuxProfile(this.profile) ? await this.session.getWorkingDirectory() : null
+        // A tmux / psmux session keeps its own working directories; what the client process
+        // reports must not be pinned onto the profile and reused when the session is recreated
+        const isMultiplexerSession = this.injector.get(LocalProfilesService).getTmuxSessionName(this.profile) !== null
+        const cwd = this.session && !isMultiplexerSession ? await this.session.getWorkingDirectory() : null
         return {
             type: 'app:local-tab',
             profile: {

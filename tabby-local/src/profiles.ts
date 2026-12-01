@@ -1,4 +1,4 @@
-import * as path from 'path'
+import * as os from 'os'
 import { execFile } from 'mz/child_process'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import deepClone from 'clone-deep'
@@ -7,7 +7,7 @@ import { ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, Ap
 import { TerminalTabComponent } from './components/terminalTab.component'
 import { LocalProfileSettingsComponent } from './components/localProfileSettings.component'
 import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
-import { isTmuxProfile, ensureTmuxRestored } from './tmux'
+import { ensureTmuxRestored } from './tmux'
 
 interface TmuxSessionInfo {
     cwd: string
@@ -39,8 +39,29 @@ const TMUX_WORKING_OPTION = '@tabby-working'
  */
 const WORKING_ACTIVITY_TIMEOUT_MS = 20000
 
+/**
+ * Executables that speak the tmux command line: tmux itself and psmux, the native Windows
+ * port (installed as psmux, pmux and tmux)
+ */
+const TMUX_COMMANDS = new Set(['tmux', 'psmux', 'pmux'])
+
+/**
+ * psmux never advances #{window_activity} past the session's creation time, so on Windows
+ * output is detected by watching the pane's contents change instead
+ */
+const TMUX_REPORTS_ACTIVITY = process.platform !== 'win32'
+
+/** Keeps the polled commands from flashing a console window on Windows */
+const EXEC_OPTIONS = { windowsHide: true }
+
+/** How long a process listing is reused; listing takes most of a second on Windows */
+const PROCESS_LIST_TTL_MS = process.platform === 'win32' ? 5000 : 0
+
 /** Foreground commands that mean the pane is idle at a prompt */
-const SHELL_COMMANDS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'xonsh', 'elvish', 'pwsh', 'tmux'])
+const SHELL_COMMANDS = new Set([
+    'bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'xonsh', 'elvish', 'pwsh', 'tmux',
+    'powershell', 'cmd', 'psmux', 'pmux',
+])
 
 /**
  * Long-lived interactive programs: running them is not a job in progress, so they neither show as
@@ -49,12 +70,31 @@ const SHELL_COMMANDS = new Set(['bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'tcs
 const INTERACTIVE_COMMANDS = new Set([
     'claude', 'vim', 'nvim', 'vi', 'view', 'nano', 'micro', 'hx', 'emacs', 'less', 'more', 'most', 'man',
     'top', 'htop', 'btop', 'atop', 'ssh', 'mosh', 'mosh-client', 'telnet', 'lazygit', 'tig', 'ranger', 'yazi', 'nnn', 'mc',
+    'wsl',
 ])
+
+/**
+ * Name of the program behind a command or path, comparable across platforms:
+ * `C:\Windows\System32\OpenSSH\ssh.exe` and psmux's `PING` become `ssh` and `ping`
+ */
+function executableName (command: string): string {
+    const name = command.replace(/^.*[\\/]/, '')
+    if (process.platform !== 'win32') {
+        return name
+    }
+    return name.replace(/\.(exe|cmd|bat|com)$/i, '').toLowerCase()
+}
+
+/** Splits a Windows command line into arguments, honouring double quotes */
+function splitWindowsCommandLine (commandLine: string): string[] {
+    return (commandLine.match(/(?:[^\s"]+|"[^"]*"?)+/g) ?? []).map(x => x.replace(/"/g, ''))
+}
 
 interface ProcessInfo {
     pid: number
     ppid: number
     args: string
+    argv: string[]
 }
 
 @Injectable({ providedIn: 'root' })
@@ -103,6 +143,9 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     }
 
     private tmuxSessionsCache: { at: number, command: string, sessions: Promise<Map<string, TmuxSessionInfo>> }|null = null
+    private processListCache: { at: number, processes: Promise<ProcessInfo[]> }|null = null
+    /** `command\0session` -> last seen pane contents, for sessions flagged as working */
+    private paneSnapshots = new Map<string, { at: number, contents: string, changedAt: number, pending: Promise<number>|null }>()
 
     /** For profiles that run `tmux new-session -s NAME` / `tmux attach -t NAME`: reports whether NAME exists */
     async getProfileStatus (profile: PartialProfile<LocalProfile>): Promise<ProfileStatus|null> {
@@ -110,14 +153,16 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         if (session === null) {
             return null
         }
-        const sessions = await this.listTmuxSessions(profile.options?.command ?? 'tmux')
+        const command = profile.options?.command ?? 'tmux'
+        const sessions = await this.listTmuxSessions(command)
         const info = sessions.get(session)
         if (!info) {
+            this.paneSnapshots.delete(`${command}\0${session}`)
             return { active: false, description: `tmux session "${session}" is not running` }
         }
         const flags = {
             attention: info.attention,
-            working: info.working && Date.now() - info.activityAt < WORKING_ACTIVITY_TIMEOUT_MS,
+            working: info.working && Date.now() - await this.getLastOutputTime(command, session, info) < WORKING_ACTIVITY_TIMEOUT_MS,
             busy: this.isJobCommand(info.currentCommand),
         }
         if (info.sshDestination) {
@@ -149,13 +194,52 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
             return
         }
         // `=NAME:` matches the session name exactly, so numeric names are not read as window indexes
-        await execFile(profile.options?.command ?? 'tmux', ['set-option', '-t', `=${session}:`, '-u', TMUX_ATTENTION_OPTION])
+        await execFile(profile.options?.command ?? 'tmux', ['set-option', '-t', `=${session}:`, '-u', TMUX_ATTENTION_OPTION], EXEC_OPTIONS)
         this.tmuxSessionsCache = null
+    }
+
+    /** Unix time (ms) of the session's last output */
+    private async getLastOutputTime (command: string, session: string, info: TmuxSessionInfo): Promise<number> {
+        const key = `${command}\0${session}`
+        if (TMUX_REPORTS_ACTIVITY) {
+            return info.activityAt
+        }
+        if (!info.working) {
+            this.paneSnapshots.delete(key)
+            return info.activityAt
+        }
+        const now = Date.now()
+        let entry = this.paneSnapshots.get(key)
+        if (!entry) {
+            // the flag was just raised, which counts as activity
+            entry = { at: 0, contents: '', changedAt: now, pending: null }
+            this.paneSnapshots.set(key, entry)
+        }
+        if (entry.pending) {
+            return entry.pending
+        }
+        if (now - entry.at < 900) {
+            return entry.changedAt
+        }
+        const snapshot = entry
+        snapshot.at = now
+        const pending = execFile(command, ['capture-pane', '-p', '-t', `=${session}:`], EXEC_OPTIONS).then(([stdout]) => {
+            const contents = stdout.toString()
+            if (contents !== snapshot.contents) {
+                snapshot.contents = contents
+                snapshot.changedAt = Date.now()
+            }
+            return snapshot.changedAt
+        }).catch(() => snapshot.changedAt).finally(() => {
+            snapshot.pending = null
+        })
+        snapshot.pending = pending
+        return pending
     }
 
     getTmuxSessionName (profile: PartialProfile<LocalProfile>): string|null {
         const command = profile.options?.command ?? ''
-        if (path.basename(command) !== 'tmux') {
+        if (!TMUX_COMMANDS.has(executableName(command))) {
             return null
         }
         const args = (profile.options?.args ?? []).map(String)
@@ -168,6 +252,14 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     }
 
     private abbreviateHome (dir: string): string {
+        if (process.platform === 'win32') {
+            const home = os.homedir()
+            const lower = dir.toLowerCase()
+            if (home && (lower === home.toLowerCase() || lower.startsWith(home.toLowerCase() + '\\'))) {
+                return '~' + dir.slice(home.length)
+            }
+            return dir
+        }
         const home = process.env.HOME
         if (home && (dir === home || dir.startsWith(home + '/'))) {
             return '~' + dir.slice(home.length)
@@ -192,13 +284,14 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         // Without a UTF-8 locale in its environment (none is set when the app is launched from the
         // Dock or a desktop launcher) tmux sanitises its output, turning the tab separators and any
         // non-ASCII path into "_"; -u declares UTF-8 output regardless of the environment
-        const [stdout] = await execFile(command, ['-u', 'list-sessions', '-F', `#S\t#{pane_pid}\t#{pane_current_command}\t#{${TMUX_ATTENTION_OPTION}}\t#{${TMUX_WORKING_OPTION}}\t#{window_activity}\t#{pane_current_path}`])
+        const [stdout] = await execFile(command, ['-u', 'list-sessions', '-F', `#S\t#{pane_pid}\t#{pane_current_command}\t#{${TMUX_ATTENTION_OPTION}}\t#{${TMUX_WORKING_OPTION}}\t#{window_activity}\t#{pane_current_path}`], EXEC_OPTIONS)
         const sessions = new Map<string, TmuxSessionInfo>()
-        for (const line of stdout.toString().split('\n').filter(x => x)) {
+        for (const line of stdout.toString().split(/\r?\n/).filter(x => x)) {
             const [name, pid, currentCommand, attention, working, activity, ...rest] = line.split('\t')
             sessions.set(name, {
                 cwd: rest.join('\t'),
-                currentCommand,
+                // psmux reports the executable's name as Windows has it, e.g. "PING"
+                currentCommand: executableName(currentCommand),
                 shellPID: parseInt(pid),
                 attention: !!attention && attention !== '0',
                 working: !!working && working !== '0',
@@ -232,11 +325,37 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         return sessions
     }
 
-    private async listProcesses (): Promise<ProcessInfo[]> {
+    private listProcesses (): Promise<ProcessInfo[]> {
+        const now = Date.now()
+        if (!this.processListCache || now - this.processListCache.at > PROCESS_LIST_TTL_MS) {
+            const processes = process.platform === 'win32' ? this.queryWindowsProcesses() : this.queryProcesses()
+            this.processListCache = { at: now, processes }
+            processes.catch(() => {
+                if (this.processListCache?.processes === processes) {
+                    this.processListCache = null
+                }
+            })
+        }
+        return this.processListCache.processes
+    }
+
+    private async queryProcesses (): Promise<ProcessInfo[]> {
         const [stdout] = await execFile('ps', ['-axo', 'pid=,ppid=,args='])
         return stdout.toString().split('\n').map(line => {
             const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
-            return m ? { pid: parseInt(m[1]), ppid: parseInt(m[2]), args: m[3] } : null
+            return m ? { pid: parseInt(m[1]), ppid: parseInt(m[2]), args: m[3], argv: m[3].split(/\s+/) } : null
+        }).filter((x): x is ProcessInfo => !!x)
+    }
+
+    private async queryWindowsProcesses (): Promise<ProcessInfo[]> {
+        // one "pid ppid command line" row per process, like the ps call above
+        const script = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
+            'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CommandLine | ' +
+            'ForEach-Object { \'{0} {1} {2}\' -f $_.ProcessId, $_.ParentProcessId, ($_.CommandLine -replace \'\\s+\', \' \') }'
+        const [stdout] = await execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { ...EXEC_OPTIONS, maxBuffer: 16 * 1024 * 1024 })
+        return stdout.toString().split(/\r?\n/).map(line => {
+            const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
+            return m ? { pid: parseInt(m[1]), ppid: parseInt(m[2]), args: m[3], argv: splitWindowsCommandLine(m[3]) } : null
         }).filter((x): x is ProcessInfo => !!x)
     }
 
@@ -254,7 +373,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
                 if (proc.ppid !== pid) {
                     continue
                 }
-                const name = path.basename(proc.args.split(' ')[0]).replace(/^-/, '')
+                const name = executableName(proc.argv[0] ?? '').replace(/^-/, '')
                 if (INTERACTIVE_COMMANDS.has(name)) {
                     return name
                 }
@@ -278,9 +397,8 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
                 if (proc.ppid !== pid) {
                     continue
                 }
-                const argv = proc.args.split(/\s+/)
-                if (path.basename(argv[0]) === 'ssh') {
-                    return { argv }
+                if (executableName(proc.argv[0] ?? '') === 'ssh') {
+                    return { argv: proc.argv }
                 }
                 queue.push(proc.pid)
             }
@@ -314,7 +432,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
     async getNewTabParameters (profile: LocalProfile): Promise<NewTabParameters<TerminalTabComponent>> {
         profile = deepClone({ ...profile })
 
-        if (isTmuxProfile(profile)) {
+        if (this.getTmuxSessionName(profile) !== null) {
             // A tmux client's directory only matters when it has to create the session, and then the
             // saved one should win: let continuum restore first and never inherit the active tab's cwd.
             await ensureTmuxRestored(profile.options.command, text => this.notifications.info(this.translate.instant(text)))

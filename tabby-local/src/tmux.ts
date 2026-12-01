@@ -3,8 +3,6 @@ import * as os from 'os'
 import * as path from 'path'
 import { execFile } from 'mz/child_process'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { PartialProfile } from 'tabby-core'
-import { LocalProfile } from './api'
 
 /** Detached placeholder session that boots the tmux server so tmux-continuum can restore into it */
 const BOOTSTRAP_SESSION = 'tabby-restore'
@@ -19,11 +17,6 @@ const POLL_MS = 200
 
 function sleep (ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-export function isTmuxProfile (profile: PartialProfile<LocalProfile>|null|undefined): boolean {
-    const command = profile?.options?.command ?? ''
-    return path.basename(command) === 'tmux'
 }
 
 async function tmuxOk (command: string, args: string[]): Promise<boolean> {

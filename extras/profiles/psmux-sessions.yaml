@@ -1,0 +1,217 @@
+# Example: one sidebar profile per psmux session (Windows).
+#
+# psmux is a native Windows port of tmux: winget install marlocarlo.psmux
+# Merge the `profiles` and `groups` entries below into your Tabby config
+# (%APPDATA%\tabby\config.yaml) while Tabby is closed, since a running Tabby
+# overwrites the file with its own copy.
+#
+# `psmux new-session -A -s NAME` attaches to session NAME if it exists and
+# creates it otherwise. The profile sidebar reads NAME from the `-s` / `-t`
+# argument, colours the icon green while that session is running and shows
+# its current path (or ssh destination) next to the profile name. `command`
+# may also be `tmux.exe` or `pmux.exe`, the other names psmux installs itself
+# under, and the `.exe` is optional.
+# `weight: -1` keeps "psmux: main" above the numbered sessions, which are
+# sorted numerically (0, 1, 2, ... 10).
+#
+# Sessions outlive Tabby, but not a reboot. extras/psmux/psmux.conf sets up the
+# psmux-resurrect and psmux-continuum plugins, which bring the windows, panes
+# and working directories back the next time a session is created.
+
+profiles:
+  - id: local:custom:psmux-main
+    type: local
+    name: 'psmux: main'
+    group: psmux
+    weight: -1
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - main
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-0
+    type: local
+    name: 'psmux: 0'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '0'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-1
+    type: local
+    name: 'psmux: 1'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '1'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-2
+    type: local
+    name: 'psmux: 2'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '2'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-3
+    type: local
+    name: 'psmux: 3'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '3'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-4
+    type: local
+    name: 'psmux: 4'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '4'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-5
+    type: local
+    name: 'psmux: 5'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '5'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-6
+    type: local
+    name: 'psmux: 6'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '6'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-7
+    type: local
+    name: 'psmux: 7'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '7'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-8
+    type: local
+    name: 'psmux: 8'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '8'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-9
+    type: local
+    name: 'psmux: 9'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '9'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+  - id: local:custom:psmux-10
+    type: local
+    name: 'psmux: 10'
+    group: psmux
+    icon: fas fa-layer-group
+    color: '#7aa2f7'
+    options:
+      command: psmux.exe
+      args:
+        - new-session
+        - '-A'
+        - '-s'
+        - '10'
+      cwd: null
+      pauseAfterExit: false
+      runAsAdministrator: false
+groups:
+  - id: psmux
+    name: psmux
