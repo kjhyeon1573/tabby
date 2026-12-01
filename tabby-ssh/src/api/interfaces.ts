@@ -39,6 +39,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     input: InputProcessingOptions,
     cwd: string | null
     rememberCwd: boolean
+    /** Connect without opening a shell, for servers that only allow SFTP; the tab shows the SFTP panel */
+    sftpOnly?: boolean
     term?: string
 }
 
