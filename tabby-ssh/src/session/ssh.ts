@@ -20,6 +20,7 @@ import { supportedAlgorithms } from '../algorithms'
 import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from 'russh'
 import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
+import { listAgentIdentities, sameFingerprint } from './agentIdentities'
 
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
@@ -168,6 +169,11 @@ export class SSHSession {
             if (!spec) {
                 // getAgentConnectionSpec() already emitted a detailed reason.
             } else {
+                // Asking the agent to sign with a key it does not hold does not just fail: russh is
+                // left mid-request and every auth method tried afterwards fails as "Inconsistent".
+                // So find out what the agent holds first; null means we could not ask.
+                const agentFingerprints = await this.queryAgentFingerprints(spec)
+
                 // If user configured specific private keys, try to load their corresponding
                 // .pub files and use them first for agent-identity authentication
                 if (this.profile.options.privateKeys.length) {
@@ -184,6 +190,11 @@ export class SSHSession {
                         try {
                             const pubKeyContent = await this.fileProviders.retrieveFile(pubKeyPath)
                             const publicKey = russh.parsePublicKey(pubKeyContent.toString('utf-8'))
+                            // eslint-disable-next-line max-depth
+                            if (agentFingerprints && !agentFingerprints.some(fp => sameFingerprint(fp, publicKey.fingerprint()))) {
+                                this.emitServiceMessage(`Agent does not hold ${pubKeyPath} (${publicKey.fingerprint()}): skipping agent-identity auth for it`)
+                                continue
+                            }
                             this.allAuthMethods.push({
                                 type: 'agent',
                                 ...spec,
@@ -200,11 +211,15 @@ export class SSHSession {
                     }
                 }
 
-                // Always add fallback agent auth that tries all keys
-                this.allAuthMethods.push({
-                    type: 'agent',
-                    ...spec,
-                })
+                // Fallback agent auth that tries all keys, unless we know the agent has none
+                if (agentFingerprints?.length === 0) {
+                    this.emitServiceMessage('Agent holds no keys: skipping agent auth')
+                } else {
+                    this.allAuthMethods.push({
+                        type: 'agent',
+                        ...spec,
+                    })
+                }
             }
         }
 
@@ -293,6 +308,22 @@ export class SSHSession {
                     this.allAuthMethods.push({ type: 'keyboard-interactive', savedPassword: storedPassword })
                 }
             }
+        }
+    }
+
+    /** Fingerprints of the keys the agent holds, or null when the agent could not be asked */
+    private async queryAgentFingerprints (spec: russh.AgentConnectionSpec): Promise<string[]|null> {
+        try {
+            const stream = await russh.SSHAgentStream.connect(spec)
+            const identities = await listAgentIdentities({
+                write: data => stream.write(data),
+                close: () => stream.close(),
+                subscribe: (onData, onError, onComplete) => stream.data$.subscribe(onData, onError, onComplete),
+            })
+            return identities.map(x => x.fingerprint)
+        } catch (error) {
+            this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Could not list agent keys: ${error}`)
+            return null
         }
     }
 
@@ -732,8 +763,15 @@ export class SSHSession {
                 }
             }
             if (method.type === 'publickey') {
+                // eslint-disable-next-line @typescript-eslint/init-declarations
+                let key: russh.KeyPair
                 try {
-                    const key = await this.loadPrivateKey(method.name, method.contents)
+                    key = await this.loadPrivateKey(method.name, method.contents)
+                } catch (e) {
+                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to load private key ${method.name}: ${e}`)
+                    continue
+                }
+                try {
                     this.emitServiceMessage(`Trying private key: ${method.name}`)
                     const result = await this.ssh.authenticateWithKeyPair(this.authUsername, key, null)
                     if (result instanceof russh.AuthenticatedSSHClient) {
@@ -741,7 +779,7 @@ export class SSHSession {
                     }
                     updateAuthPlan(result)
                 } catch (e) {
-                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to load private key ${method.name}: ${e}`)
+                    this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to authenticate with private key ${method.name}: ${e}`)
                     continue
                 }
             }
