@@ -1,5 +1,5 @@
 import { execFile } from 'mz/child_process'
-import { Injectable } from '@angular/core'
+import { Injectable, Injector } from '@angular/core'
 import * as russh from 'russh'
 import {
     PartialProfile, ProfilesService, LogService, Logger,
@@ -59,12 +59,22 @@ export class SSHTmuxStatusService {
     private hosts = new Map<string, HostEntry>()
     private logger: Logger
 
+    // ProfilesService and the multiplexer are resolved on first use: this service is constructed
+    // while ProfilesService itself is being built (it instantiates every ProfileProvider, and the
+    // ssh provider needs this service), so injecting them in the constructor would be circular
     constructor (
-        private profilesService: ProfilesService,
-        private multiplexer: SSHMultiplexerService,
+        private injector: Injector,
         log: LogService,
     ) {
         this.logger = log.create('ssh-tmux-status')
+    }
+
+    private get profilesService (): ProfilesService {
+        return this.injector.get(ProfilesService)
+    }
+
+    private get multiplexer (): SSHMultiplexerService {
+        return this.injector.get(SSHMultiplexerService)
     }
 
     /** Sessions on the profile's host, or null when the host cannot be queried right now */
