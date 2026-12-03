@@ -1,11 +1,12 @@
 import { Injectable, InjectFlags, Injector } from '@angular/core'
-import { NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfileStatus, TMUX_WORKING_ACTIVITY_TIMEOUT_MS, isTmuxJobCommand, tmuxSessionNameFromArgs } from 'tabby-core'
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
 import { SSHAlgorithmType, SSHProfile } from './api'
 import { SSHProfileImporter } from './api/importer'
 import { defaultAlgorithms } from './algorithms'
+import { SSHTmuxStatusService } from './services/sshTmuxStatus.service'
 
 @Injectable({ providedIn: 'root' })
 export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> {
@@ -47,6 +48,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             cwd: null,
             rememberCwd: false,
             term: 'xterm-256color',
+            tmuxSession: null,
         },
         clearServiceMessagesOnConnect: true,
     }
@@ -55,6 +57,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         private passwordStorage: PasswordStorageService,
         private translate: TranslateService,
         private injector: Injector,
+        private tmuxStatus: SSHTmuxStatusService,
     ) {
         super()
         for (const k of Object.values(SSHAlgorithmType)) {
@@ -112,6 +115,66 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
 
     deleteProfile (profile: SSHProfile): void {
         this.passwordStorage.deletePassword(profile)
+    }
+
+    /**
+     * The remote tmux session a profile's tab lives in: the `tmux session` option, or the session
+     * named by a login script such as `tmux attach -t NAME` / `tmux new -A -s NAME`
+     */
+    getTmuxSessionName (profile: PartialProfile<SSHProfile>): string|null {
+        const explicit = profile.options?.tmuxSession?.trim()
+        if (explicit) {
+            return explicit
+        }
+        for (const script of profile.options?.scripts ?? []) {
+            const words = script.send.replace(/\\[nr]/g, ' ').trim().split(/\s+/)
+            let i = 0
+            while (i < words.length && (words[i] === 'exec' || /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]))) {
+                i++
+            }
+            if (words[i]?.replace(/^.*\//, '') === 'tmux') {
+                const name = tmuxSessionNameFromArgs(words.slice(i + 1))
+                if (name) {
+                    return name
+                }
+            }
+        }
+        return null
+    }
+
+    /** For profiles bound to a remote tmux session: whether it exists on the host and what it is doing */
+    async getProfileStatus (profile: PartialProfile<SSHProfile>): Promise<ProfileStatus|null> {
+        const session = this.getTmuxSessionName(profile)
+        if (session === null) {
+            return null
+        }
+        const host = profile.options?.host ?? ''
+        const state = await this.tmuxStatus.getState(profile)
+        if (!state) {
+            return { active: false, description: `cannot reach ${host} to check tmux session "${session}"` }
+        }
+        const info = state.sessions.get(session)
+        if (!info) {
+            return { active: false, description: `tmux session "${session}" is not running on ${host}` }
+        }
+        const cwd = info.cwd && state.home && (info.cwd === state.home || info.cwd.startsWith(state.home + '/'))
+            ? '~' + info.cwd.slice(state.home.length)
+            : info.cwd
+        return {
+            active: true,
+            description: `tmux session "${session}" is running on ${host}${info.cwd ? ` in ${info.cwd}` : ''}`,
+            detail: cwd || undefined,
+            attention: info.attention,
+            working: info.working && state.now - info.activityAt < TMUX_WORKING_ACTIVITY_TIMEOUT_MS,
+            busy: isTmuxJobCommand(info.currentCommand),
+        }
+    }
+
+    async clearProfileAttention (profile: PartialProfile<SSHProfile>): Promise<void> {
+        const session = this.getTmuxSessionName(profile)
+        if (session !== null) {
+            await this.tmuxStatus.clearAttention(profile, session)
+        }
     }
 
     quickConnect (query: string): PartialProfile<SSHProfile> {

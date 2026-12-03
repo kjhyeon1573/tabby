@@ -236,6 +236,16 @@ ul.nav-tabs(ngbNav, #nav='ngbNav')
 
             .form-line
                 .header
+                    .title(translate) tmux session
+                    .description(translate) Attach to this tmux session on the remote host after connecting (created if missing). The profile sidebar then shows whether the session is running and what it is doing
+                input.form-control(
+                    type='text',
+                    placeholder='main',
+                    [(ngModel)]='profile.options.tmuxSession',
+                )
+
+            .form-line
+                .header
                     .title(translate) Terminal type
                     .description(translate) Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)
                 input.form-control(

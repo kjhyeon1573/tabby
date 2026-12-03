@@ -81,6 +81,18 @@ export class SSHShellSession extends BaseSession {
         if (this.profile.options.cwd) {
             this.changeInitialDirectory(this.profile.options.cwd)
         }
+        if (this.profile.options.tmuxSession?.trim()) {
+            this.attachTmuxSession(this.profile.options.tmuxSession.trim())
+        }
+    }
+
+    /**
+     * Replaces the login shell with the profile's tmux session (creating it when missing), so the
+     * tab is that session the way a local `tmux new-session -A -s NAME` profile is
+     */
+    private attachTmuxSession (name: string): void {
+        const quoted = name.replace(/'/g, `'\\''`)
+        this.write(Buffer.from(` command -v tmux >/dev/null 2>&1 && exec tmux -u new-session -A -s '${quoted}' || echo 'tmux is not installed on this host'\n`))
     }
 
     emitServiceMessage (msg: string): void {
