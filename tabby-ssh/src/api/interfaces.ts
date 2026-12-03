@@ -40,6 +40,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     cwd: string | null
     rememberCwd: boolean
     term?: string
+    /** tmux session on the remote host that the tab attaches to (created if missing); the sidebar shows its state */
+    tmuxSession: string | null
 }
 
 export enum PortForwardType {

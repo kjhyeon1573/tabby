@@ -2638,3 +2638,9 @@ msgstr "\"{text}\"는 baud 값이 아닙니다"
 
 msgid "You can also drag the inner edge of the tab bar; double-click it to reset"
 msgstr "탭 바 안쪽 가장자리를 드래그해도 조절되며, 더블클릭하면 기본값으로 돌아갑니다"
+
+msgid "tmux session"
+msgstr "tmux 세션"
+
+msgid "Attach to this tmux session on the remote host after connecting (created if missing). The profile sidebar then shows whether the session is running and what it is doing"
+msgstr "접속 후 원격 호스트의 이 tmux 세션에 붙습니다(없으면 새로 만듭니다). 프로파일 사이드바에 세션이 실행 중인지와 무엇을 하고 있는지가 표시됩니다"

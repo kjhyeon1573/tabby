@@ -3,41 +3,20 @@ import { execFile } from 'mz/child_process'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import deepClone from 'clone-deep'
 import { Injectable, Inject } from '@angular/core'
-import { ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, AppService, PartialProfile, ProfileStatus, NotificationsService, TranslateService } from 'tabby-core'
+import {
+    ProfileProvider, NewTabParameters, ConfigService, SplitTabComponent, AppService, PartialProfile, ProfileStatus, NotificationsService, TranslateService,
+    TMUX_ATTENTION_OPTION, TMUX_WORKING_ACTIVITY_TIMEOUT_MS, TMUX_LIST_SESSIONS_FORMAT, TmuxSessionState,
+    parseTmuxSessionList, isTmuxJobCommand, findInteractiveDescendant, tmuxSessionNameFromArgs,
+} from 'tabby-core'
 import { TerminalTabComponent } from './components/terminalTab.component'
 import { LocalProfileSettingsComponent } from './components/localProfileSettings.component'
 import { ShellProvider, Shell, SessionOptions, LocalProfile } from './api'
 import { ensureTmuxRestored } from './tmux'
 
-interface TmuxSessionInfo {
-    cwd: string
-    currentCommand: string
-    shellPID: number
-    attention: boolean
-    working: boolean
-    /** Unix time (ms) of the window's last output */
-    activityAt: number
+interface TmuxSessionInfo extends TmuxSessionState {
     sshDestination?: string
     sshCommandLine?: string
 }
-
-/**
- * tmux session option that asks the sidebar for attention, e.g. from a Claude Code Stop hook:
- * `tmux set-option -t "$TMUX_PANE" @tabby-attention 1` (cleared when the profile's tab is viewed)
- */
-const TMUX_ATTENTION_OPTION = '@tabby-attention'
-
-/**
- * tmux session option set while something works in the session, e.g. from a Claude Code
- * UserPromptSubmit hook (unset again by its Stop / Notification hooks)
- */
-const TMUX_WORKING_OPTION = '@tabby-working'
-
-/**
- * @tabby-working only counts while the session keeps producing output (Claude's spinner redraws
- * constantly), so an interrupted reply that never reaches the Stop hook stops showing as working
- */
-const WORKING_ACTIVITY_TIMEOUT_MS = 20000
 
 /**
  * Executables that speak the tmux command line: tmux itself and psmux, the native Windows
@@ -59,22 +38,6 @@ const PROCESS_LIST_TTL_MS = process.platform === 'win32' ? 5000 : 0
 
 /** localStorage key for the last known directory of each tmux session */
 const SESSION_PATHS_KEY = 'tmuxSessionPaths'
-
-/** Foreground commands that mean the pane is idle at a prompt */
-const SHELL_COMMANDS = new Set([
-    'bash', 'zsh', 'fish', 'sh', 'dash', 'ksh', 'tcsh', 'csh', 'nu', 'xonsh', 'elvish', 'pwsh', 'tmux',
-    'powershell', 'cmd', 'psmux', 'pmux',
-])
-
-/**
- * Long-lived interactive programs: running them is not a job in progress, so they neither show as
- * busy nor flag the profile when they exit. Claude reports its own state through the hook options.
- */
-const INTERACTIVE_COMMANDS = new Set([
-    'claude', 'vim', 'nvim', 'vi', 'view', 'nano', 'micro', 'hx', 'emacs', 'less', 'more', 'most', 'man',
-    'top', 'htop', 'btop', 'atop', 'ssh', 'mosh', 'mosh-client', 'telnet', 'lazygit', 'tig', 'ranger', 'yazi', 'nnn', 'mc',
-    'wsl',
-])
 
 /**
  * Name of the program behind a command or path, comparable across platforms:
@@ -165,8 +128,8 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         }
         const flags = {
             attention: info.attention,
-            working: info.working && Date.now() - await this.getLastOutputTime(command, session, info) < WORKING_ACTIVITY_TIMEOUT_MS,
-            busy: this.isJobCommand(info.currentCommand),
+            working: info.working && Date.now() - await this.getLastOutputTime(command, session, info) < TMUX_WORKING_ACTIVITY_TIMEOUT_MS,
+            busy: isTmuxJobCommand(info.currentCommand),
         }
         if (info.sshDestination) {
             const host = info.sshDestination.replace(/^.*@/, '').replace(/:\d+$/, '')
@@ -184,11 +147,6 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
             detail: info.cwd ? this.abbreviateHome(info.cwd) : undefined,
             ...flags,
         }
-    }
-
-    private isJobCommand (command: string): boolean {
-        const name = command.replace(/^-/, '')
-        return !!name && !SHELL_COMMANDS.has(name) && !INTERACTIVE_COMMANDS.has(name)
     }
 
     async clearProfileAttention (profile: PartialProfile<LocalProfile>): Promise<void> {
@@ -245,13 +203,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         if (!TMUX_COMMANDS.has(executableName(command))) {
             return null
         }
-        const args = (profile.options?.args ?? []).map(String)
-        for (let i = 0; i < args.length - 1; i++) {
-            if (args[i] === '-s' || args[i] === '-t') {
-                return args[i + 1].replace(/^=/, '')
-            }
-        }
-        return null
+        return tmuxSessionNameFromArgs((profile.options?.args ?? []).map(String))
     }
 
     private abbreviateHome (dir: string): string {
@@ -287,20 +239,9 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         // Without a UTF-8 locale in its environment (none is set when the app is launched from the
         // Dock or a desktop launcher) tmux sanitises its output, turning the tab separators and any
         // non-ASCII path into "_"; -u declares UTF-8 output regardless of the environment
-        const [stdout] = await execFile(command, ['-u', 'list-sessions', '-F', `#S\t#{pane_pid}\t#{pane_current_command}\t#{${TMUX_ATTENTION_OPTION}}\t#{${TMUX_WORKING_OPTION}}\t#{window_activity}\t#{pane_current_path}`], EXEC_OPTIONS)
-        const sessions = new Map<string, TmuxSessionInfo>()
-        for (const line of stdout.toString().split(/\r?\n/).filter(x => x)) {
-            const [name, pid, currentCommand, attention, working, activity, ...rest] = line.split('\t')
-            sessions.set(name, {
-                cwd: rest.join('\t'),
-                // psmux reports the executable's name as Windows has it, e.g. "PING"
-                currentCommand: executableName(currentCommand),
-                shellPID: parseInt(pid),
-                attention: !!attention && attention !== '0',
-                working: !!working && working !== '0',
-                activityAt: parseInt(activity) * 1000 || 0,
-            })
-        }
+        const [stdout] = await execFile(command, ['-u', 'list-sessions', '-F', TMUX_LIST_SESSIONS_FORMAT], EXEC_OPTIONS)
+        // psmux reports the executable's name as Windows has it, e.g. "PING"
+        const sessions: Map<string, TmuxSessionInfo> = parseTmuxSessionList(stdout.toString(), executableName)
 
         // When the pane's foreground program is ssh, show where it is connected instead of the
         // (meaningless) local directory of the ssh process
@@ -308,11 +249,12 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         // tmux names the foreground process after its executable, which for launchers such as
         // Claude Code is a versioned binary ("2.1.326") rather than the command the user ran, so
         // an unknown name is checked against the interactive programs in the pane's process tree
-        const unknownSessions = [...sessions.values()].filter(x => x.shellPID && this.isJobCommand(x.currentCommand))
+        const unknownSessions = [...sessions.values()].filter(x => x.shellPID && isTmuxJobCommand(x.currentCommand))
         if (sshSessions.length || unknownSessions.length) {
             const processes = await this.listProcesses()
+            const tree = processes.map(p => ({ pid: p.pid, ppid: p.ppid, name: executableName(p.argv[0] ?? '') }))
             for (const info of unknownSessions) {
-                const interactive = this.findInteractiveProcess(info.shellPID, processes)
+                const interactive = findInteractiveDescendant(info.shellPID, tree)
                 if (interactive) {
                     info.currentCommand = interactive
                 }
@@ -389,30 +331,6 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
             const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
             return m ? { pid: parseInt(m[1]), ppid: parseInt(m[2]), args: m[3], argv: splitWindowsCommandLine(m[3]) } : null
         }).filter((x): x is ProcessInfo => !!x)
-    }
-
-    /** Walks the pane shell's descendants and returns the name of the first interactive program found */
-    private findInteractiveProcess (shellPID: number, processes: ProcessInfo[]): string|null {
-        const queue = [shellPID]
-        const seen = new Set<number>()
-        while (queue.length) {
-            const pid = queue.shift()!
-            if (seen.has(pid)) {
-                continue
-            }
-            seen.add(pid)
-            for (const proc of processes) {
-                if (proc.ppid !== pid) {
-                    continue
-                }
-                const name = executableName(proc.argv[0] ?? '').replace(/^-/, '')
-                if (INTERACTIVE_COMMANDS.has(name)) {
-                    return name
-                }
-                queue.push(proc.pid)
-            }
-        }
-        return null
     }
 
     /** Walks the pane shell's descendants and returns the first ssh process found */
