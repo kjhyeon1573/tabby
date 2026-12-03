@@ -47,6 +47,8 @@ interface HostEntry {
     state: Promise<RemoteTmuxState|null>
     failures: number
     retryAt: number
+    /** Why the last poll failed, shown on the profile so a misconfigured host explains itself */
+    lastError: string|null
 }
 
 /**
@@ -93,21 +95,30 @@ export class SSHTmuxStatusService {
                 ttl: TTL_OVER_SESSION_MS,
                 failures: previous?.failures ?? 0,
                 retryAt: 0,
+                lastError: previous?.lastError ?? null,
                 state: Promise.resolve(null),
             }
             fresh.state = this.poll(full, fresh).then(state => {
                 fresh.failures = 0
+                fresh.lastError = null
                 return state
             }).catch(err => {
                 fresh.failures += 1
+                fresh.lastError = String(err?.message ?? err)
                 fresh.retryAt = Date.now() + Math.min(MAX_RETRY_MS, RETRY_AFTER_FAILURE_MS * 2 ** (fresh.failures - 1))
-                this.logger.debug(`${key}: ${err}`)
+                this.logger.warn(`tmux poll of ${key} failed: ${fresh.lastError}`)
                 return null
             })
             this.hosts.set(key, fresh)
             entry = fresh
         }
         return entry.state
+    }
+
+    /** Why the host's last poll failed, or null when it succeeded or never ran */
+    lastError (profile: PartialProfile<SSHProfile>): string|null {
+        const full = this.profilesService.getConfigProxyForProfile<SSHProfile>(profile)
+        return this.hosts.get(this.hostKey(full))?.lastError ?? null
     }
 
     /** Unsets the attention option of a session on the profile's host */
