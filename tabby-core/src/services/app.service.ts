@@ -4,6 +4,7 @@ import { Observable, Subject, AsyncSubject, takeUntil, debounceTime } from 'rxjs
 
 import { BaseTabComponent } from '../components/baseTab.component'
 import { SplitTabComponent } from '../components/splitTab.component'
+import { ProfileDragItem } from '../components/profileDrag'
 import { RenameTabModalComponent } from '../components/renameTabModal.component'
 import { SelectorOption } from '../api/selector'
 import { RecoveryToken } from '../api/tabRecovery'
@@ -70,7 +71,7 @@ export class AppService {
     private tabOpened = new Subject<BaseTabComponent>()
     private tabRemoved = new Subject<BaseTabComponent>()
     private tabClosed = new Subject<BaseTabComponent>()
-    private tabDragActive = new Subject<BaseTabComponent|null>()
+    private tabDragActive = new Subject<BaseTabComponent|ProfileDragItem|null>()
     private ready = new AsyncSubject<void>()
     private recoveryStateChangedHint = new Subject<void>()
 
@@ -81,7 +82,7 @@ export class AppService {
     get tabsChanged$ (): Observable<void> { return this.tabsChanged }
     get tabRemoved$ (): Observable<BaseTabComponent> { return this.tabRemoved }
     get tabClosed$ (): Observable<BaseTabComponent> { return this.tabClosed }
-    get tabDragActive$ (): Observable<BaseTabComponent|null> { return this.tabDragActive }
+    get tabDragActive$ (): Observable<BaseTabComponent|ProfileDragItem|null> { return this.tabDragActive }
 
     /** Fires once when the app is ready */
     get ready$ (): Observable<void> { return this.ready }
@@ -585,7 +586,7 @@ export class AppService {
     }
 
     /** @hidden */
-    emitTabDragStarted (tab: BaseTabComponent): void {
+    emitTabDragStarted (tab: BaseTabComponent|ProfileDragItem): void {
         this.tabDragActive.next(tab)
     }
 

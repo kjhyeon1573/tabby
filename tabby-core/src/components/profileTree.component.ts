@@ -15,6 +15,8 @@ import { SplitTabComponent } from './splitTab.component'
 import { PartialProfileGroup, ProfileGroup, PartialProfile, Profile } from '../index'
 import { BaseComponent } from './base.component'
 import { TmuxProfilesModalComponent, TmuxProfilesModalResult } from './tmuxProfilesModal.component'
+import { ProfileDragItem } from './profileDrag'
+import { CdkDrag } from '@angular/cdk/drag-drop'
 
 interface CollapsableProfileGroup extends ProfileGroup {
     collapsed: boolean
@@ -764,6 +766,30 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
             }
         }
         return ids
+    }
+
+    private dragItems = new Map<string, ProfileDragItem>()
+
+    /** Stable per-profile payload for cdkDrag, so change detection does not hand CDK a new object each tick */
+    dragItemFor (profile: PartialProfile<Profile>): ProfileDragItem {
+        const key = profile.id ?? profile.name
+        let item = this.dragItems.get(key)
+        if (!item || item.profile !== profile) {
+            item = new ProfileDragItem(profile)
+            this.dragItems.set(key, item)
+        }
+        return item
+    }
+
+    /** The sidebar list only takes its own profiles back; tabs cannot be dropped into it */
+    acceptsProfileDrags = (drag: CdkDrag): boolean => drag.data instanceof ProfileDragItem
+
+    onProfileDragStart (profile: PartialProfile<Profile>): void {
+        this.app.emitTabDragStarted(this.dragItemFor(profile))
+    }
+
+    onProfileDragEnd (): void {
+        setTimeout(() => this.app.emitTabDragEnded())
     }
 
     /** A collapsed group bounces when any profile inside it does */

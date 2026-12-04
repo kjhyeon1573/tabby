@@ -8,7 +8,14 @@
     )
 
     .profile-tree.h-100
-        .d-flex.flex-column.p-2.profile-tree-container
+        //- a drop list of the app-tabs group so rows can be dragged onto split drop zones and the
+        //- tab bar; only profiles may (re-)enter it, and nothing is sorted here
+        .d-flex.flex-column.p-2.profile-tree-container(
+            cdkDropList,
+            cdkDropListSortingDisabled,
+            [cdkDropListEnterPredicate]='acceptsProfileDrags',
+            cdkAutoDropGroup='app-tabs'
+        )
 
             ng-container(*ngFor='let group of rootGroups')
                 ng-container(*ngTemplateOutlet='recursiveGroup; context: {$implicit: group, depth: 0}')
@@ -31,6 +38,11 @@
                 ng-container(*ngIf='!group.collapsed')
                     ng-container(*ngFor='let profile of group.profiles')
                         a.tree-item.profile-item(
+                            cdkDrag,
+                            [cdkDragData]='dragItemFor(profile)',
+                            cdkDragPreviewClass='profile-drag-preview',
+                            (cdkDragStarted)='onProfileDragStart(profile)',
+                            (cdkDragEnded)='onProfileDragEnd()',
                             (dblclick)='launchProfile(profile)',
                             [style.paddingLeft.px]='(depth + 1) * 20',
                             (contextmenu)='profileContextMenu(profile, $event)',
