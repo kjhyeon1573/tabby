@@ -2644,3 +2644,30 @@ msgstr "tmux セッション"
 
 msgid "Attach to this tmux session on the remote host after connecting (created if missing). The profile sidebar then shows whether the session is running and what it is doing"
 msgstr "接続後にリモートホストのこの tmux セッションにアタッチします(なければ作成)。プロファイルサイドバーにセッションの稼働状態と作業内容が表示されます"
+
+msgid "Add tmux session profiles…"
+msgstr "tmux セッションのプロファイルを追加…"
+
+msgid "Add tmux session profiles"
+msgstr "tmux セッションのプロファイルを追加"
+
+msgid "One profile per session, each a copy of \"{name}\" that attaches to that session"
+msgstr "セッションごとに \"{name}\" を複製し、そのセッションにアタッチするプロファイルを作ります"
+
+msgid "Sessions"
+msgstr "セッション"
+
+msgid "Names separated by commas or spaces; \"0-10\" expands to the range"
+msgstr "カンマか空白で区切った名前。\"0-10\" は範囲に展開されます"
+
+msgid "\"{session}\" stands for the session name."
+msgstr "\"{session}\" はセッション名に置き換わります。"
+
+msgid "Existing group by name, or a new one; empty keeps the profiles ungrouped"
+msgstr "同名のグループがあればそこに、なければ新しいグループを作ります。空ならグループなしで追加します"
+
+msgid "Pin the first session to the top of the group"
+msgstr "最初のセッションをグループの先頭に固定"
+
+msgid "Creates {count} profiles"
+msgstr "プロファイルを {count} 個作成します"

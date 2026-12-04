@@ -106,6 +106,27 @@ export abstract class ProfileProvider<P extends Profile> {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async clearProfileAttention (_profile: PartialProfile<P>): Promise<void> { }
 
+    /** The tmux session this profile attaches to (locally or on its host), or null */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    getTmuxSessionName (_profile: PartialProfile<P>): string|null {
+        return null
+    }
+
+    /** Whether withTmuxSession can derive session profiles from this one */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    canAttachTmuxSession (_profile: PartialProfile<P>): boolean {
+        return false
+    }
+
+    /**
+     * A copy of the profile (without id) that attaches to the named tmux session, or null.
+     * The sidebar uses it to create one profile per session of a host in a single step.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    withTmuxSession (_profile: PartialProfile<P>, _session: string): PartialProfile<P>|null {
+        return null
+    }
+
     deleteProfile (profile: P): void { }
 }
 

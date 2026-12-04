@@ -178,6 +178,20 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         }
     }
 
+    canAttachTmuxSession (profile: PartialProfile<SSHProfile>): boolean {
+        return !!profile.options?.host
+    }
+
+    withTmuxSession (profile: PartialProfile<SSHProfile>, session: string): PartialProfile<SSHProfile>|null {
+        if (!this.canAttachTmuxSession(profile)) {
+            return null
+        }
+        const copy: PartialProfile<SSHProfile> = JSON.parse(JSON.stringify(profile))
+        delete copy.id
+        copy.options = { ...copy.options, tmuxSession: session }
+        return copy
+    }
+
     async clearProfileAttention (profile: PartialProfile<SSHProfile>): Promise<void> {
         const session = this.getTmuxSessionName(profile)
         if (session !== null) {
