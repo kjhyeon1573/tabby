@@ -2698,3 +2698,15 @@ msgstr "フォーカス時に英字入力へ切り替え"
 
 msgid "For tools that never take Korean, Japanese or Chinese text; needs \"Switch to Latin input\" enabled in Terminal settings"
 msgstr "韓国語・日本語・中国語を入力しないツール向け。ターミナル設定の「英字入力に切り替え」が有効である必要があります"
+
+msgid "Bounce the Dock icon when a profile asks for attention"
+msgstr "プロファイルが注目を求めたら Dock アイコンをバウンス"
+
+msgid "Only while another app is in front; mirrors the bouncing icon in the profile sidebar"
+msgstr "他のアプリが前面にあるときだけ。プロファイルサイドバーで弾むアイコンと同じタイミングで弾みます"
+
+msgid "Once"
+msgstr "一度"
+
+msgid "Until Tabby is activated"
+msgstr "Tabby をアクティブにするまで"

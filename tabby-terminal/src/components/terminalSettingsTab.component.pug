@@ -67,6 +67,18 @@ div.mt-4
             option(ngValue='passwords', translate) At password prompts and in profiles that ask for it
             option(ngValue='always', translate) Whenever a terminal takes focus
 
+    .form-line
+        .header
+            .title(translate) Bounce the Dock icon when a profile asks for attention
+            .description(translate) Only while another app is in front; mirrors the bouncing icon in the profile sidebar
+        select.form-control(
+            [(ngModel)]='config.store.terminal.attentionDockBounce',
+            (ngModelChange)='config.save()',
+        )
+            option(ngValue='off', translate) Never
+            option(ngValue='once', translate) Once
+            option(ngValue='untilFocused', translate) Until Tabby is activated
+
     .form-line(*ngIf='hostApp.platform === Platform.macOS && config.store.terminal.switchToLatinInput !== "off"')
         .header
             .title(translate) Latin input source
