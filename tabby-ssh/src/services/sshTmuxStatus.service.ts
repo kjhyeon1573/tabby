@@ -32,8 +32,8 @@ const POLL_COMMAND = `date +%s; echo "$HOME"; tmux -u list-sessions -F '${TMUX_L
 const TTL_OVER_SESSION_MS = 1500
 const TTL_OVER_SSH_MS = 4000
 /** After a failed poll, the next attempt waits this long, doubling per failure up to the maximum */
-const RETRY_AFTER_FAILURE_MS = 10000
-const MAX_RETRY_MS = 5 * 60 * 1000
+const RETRY_AFTER_FAILURE_MS = 5000
+const MAX_RETRY_MS = 30000
 const EXEC_TIMEOUT_MS = 8000
 
 /** Escapes a value for use inside single quotes in a POSIX shell command */
@@ -60,6 +60,12 @@ interface HostEntry {
 export class SSHTmuxStatusService {
     private hosts = new Map<string, HostEntry>()
     private logger: Logger
+    /**
+     * Multiplexer sessions whose exec channel failed. A connection that silently lost its network
+     * stays "open" until the TCP socket finally dies, so a failed session is not tried again; the
+     * poll goes over the system ssh client until a new session to the host replaces it.
+     */
+    private deadSessions = new WeakSet<SSHSession>()
 
     // ProfilesService and the multiplexer are resolved on first use: this service is constructed
     // while ProfilesService itself is being built (it instantiates every ProfileProvider, and the
@@ -142,10 +148,20 @@ export class SSHTmuxStatusService {
 
     private async run (profile: SSHProfile, command: string, entry?: HostEntry): Promise<string> {
         const session = await this.multiplexer.getSession(profile)
-        if (session?.open && session.ssh instanceof russh.AuthenticatedSSHClient) {
-            return this.execOverSession(session, command)
+        let sessionError: Error|null = null
+        if (session?.open && session.ssh instanceof russh.AuthenticatedSSHClient && !this.deadSessions.has(session)) {
+            try {
+                return await this.execOverSession(session, command)
+            } catch (err) {
+                sessionError = err instanceof Error ? err : new Error(String(err))
+                this.deadSessions.add(session)
+                this.logger.warn(`exec channel on the open connection to ${profile.options.host} failed (${sessionError.message}); polling over the system ssh client instead`)
+            }
         }
         if (!this.systemSSHUsable(profile)) {
+            if (sessionError) {
+                throw new Error(`open connection unusable (${sessionError.message}) and the profile needs interactive login`)
+            }
             throw new Error('no open connection and the profile needs interactive login')
         }
         if (entry) {
@@ -206,8 +222,18 @@ export class SSHTmuxStatusService {
             }
         }
         args.push(o.user ? `${o.user}@${o.host}` : o.host, command)
-        const [stdout] = await execFile('ssh', args, { timeout: EXEC_TIMEOUT_MS, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
-        return stdout.toString()
+        try {
+            const [stdout] = await execFile('ssh', args, { timeout: EXEC_TIMEOUT_MS, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
+            return stdout.toString()
+        } catch (err) {
+            // execFile's own message repeats the whole command line; keep what ssh said instead
+            const e = err as { killed?: boolean, code?: number|string, stderr?: Buffer|string, message?: string }
+            if (e.killed) {
+                throw new Error(`ssh to ${o.host} timed out`)
+            }
+            const stderr = (e.stderr ?? '').toString().trim().split('\n')[0]
+            throw new Error(stderr || `ssh exited with code ${e.code ?? '?'}`)
+        }
     }
 
     private parse (output: string): RemoteTmuxState {

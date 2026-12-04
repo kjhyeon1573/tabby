@@ -38,6 +38,7 @@
                             (mouseleave)='onProfileRowLeave($event)',
                             [class.attention]='attentionProfiles[profile.id]',
                             [class.active]='isActiveProfile(profile)',
+                            [attr.title]='profileStatus[profile.id]?.description',
                             href='#'
                         )
                             .fw-20(
