@@ -5,6 +5,7 @@ import deepClone from 'clone-deep'
 import FuzzySearch from 'fuzzy-search'
 
 import { ConfigService } from '../services/config.service'
+import { HostWindowService } from '../api/hostWindow'
 import { ProfilesService } from '../services/profiles.service'
 import { AppService } from '../services/app.service'
 import { PlatformService } from '../api/platform'
@@ -86,6 +87,7 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
         private profilesService: ProfilesService,
         private translate: TranslateService,
         private ngbModal: NgbModal,
+        private hostWindow: HostWindowService,
     ) {
         super()
     }
@@ -730,8 +732,21 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
                 attention[id] = true
             }
         }
+        const newlyAsking = Object.keys(attention).some(id => !this.attentionProfiles[id])
         this.attentionProfiles = attention
         this.workingProfiles = working
+        if (newlyAsking) {
+            this.bounceDock()
+        }
+    }
+
+    /** Mirrors a new sidebar bounce on the Dock / taskbar while another app is in front */
+    private bounceDock (): void {
+        const mode: 'off'|'once'|'untilFocused' = this.config.store.terminal?.attentionDockBounce ?? 'off'
+        if (mode === 'off' || document.hasFocus()) {
+            return
+        }
+        this.hostWindow.requestAttention(mode === 'untilFocused')
     }
 
     /** Ids of the profiles whose tabs are on screen in the focused window */

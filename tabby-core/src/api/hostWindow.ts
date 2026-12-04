@@ -36,4 +36,12 @@ export abstract class HostWindowService {
 
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     flashFrame (): void { }
+
+    /**
+     * Asks the OS to draw the user to the app while its window is not focused: the Dock icon
+     * bounces on macOS (once, or until the app is activated when `critical`), the taskbar
+     * button flashes elsewhere.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/no-unused-vars
+    requestAttention (_critical = false): void { }
 }

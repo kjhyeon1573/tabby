@@ -45,6 +45,7 @@ export class TerminalConfigProvider extends ConfigProvider {
             altIsMeta: false,
             switchToLatinInput: 'passwords',
             latinInputSource: 'com.apple.keylayout.ABC',
+            attentionDockBounce: 'untilFocused',
             wordSeparator: ' ()[]{}\'"',
             colorScheme: {
                 __nonStructural: true,

@@ -516,6 +516,17 @@ export class Window {
                 this.window.flashFrame(true)
             }
         })
+
+        this.on('window-request-attention', (_, critical: boolean) => {
+            if (!this.window || this.window.isFocused()) {
+                return
+            }
+            if (process.platform === 'darwin') {
+                app.dock?.bounce(critical ? 'critical' : 'informational')
+            } else {
+                this.window.flashFrame(true)
+            }
+        })
     }
 
     on (event: string, listener: (...args: any[]) => void): void {

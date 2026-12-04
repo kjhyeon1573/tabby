@@ -131,4 +131,8 @@ export class ElectronHostWindow extends HostWindowService {
     flashFrame (): void {
         this.electron.ipcRenderer.send('window-flash-frame')
     }
+
+    requestAttention (critical = false): void {
+        this.electron.ipcRenderer.send('window-request-attention', critical)
+    }
 }
