@@ -1,4 +1,5 @@
 import * as os from 'os'
+import * as fs from 'fs'
 import { execFile } from 'mz/child_process'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import deepClone from 'clone-deep'
@@ -204,6 +205,36 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
             return null
         }
         return tmuxSessionNameFromArgs((profile.options?.args ?? []).map(String))
+    }
+
+    canAttachTmuxSession (profile: PartialProfile<LocalProfile>): boolean {
+        return process.platform !== 'win32' || TMUX_COMMANDS.has(executableName(profile.options?.command ?? ''))
+    }
+
+    withTmuxSession (profile: PartialProfile<LocalProfile>, session: string): PartialProfile<LocalProfile>|null {
+        if (!this.canAttachTmuxSession(profile)) {
+            return null
+        }
+        const copy: PartialProfile<LocalProfile> = JSON.parse(JSON.stringify(profile))
+        delete copy.id
+        const command = profile.options?.command ?? ''
+        copy.options = {
+            ...copy.options,
+            // a tmux profile keeps its binary (and psmux/pmux on Windows); anything else gets tmux
+            command: TMUX_COMMANDS.has(executableName(command)) ? command : this.findTmuxBinary(),
+            args: ['new-session', '-A', '-s', session],
+        }
+        return copy
+    }
+
+    /** Local sessions start with a bare PATH, so the usual install locations are checked first */
+    private findTmuxBinary (): string {
+        for (const candidate of ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux', '/usr/bin/tmux']) {
+            if (fs.existsSync(candidate)) {
+                return candidate
+            }
+        }
+        return 'tmux'
     }
 
     private abbreviateHome (dir: string): string {

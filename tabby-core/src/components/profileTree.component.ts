@@ -13,6 +13,7 @@ import { BaseTabComponent } from './baseTab.component'
 import { SplitTabComponent } from './splitTab.component'
 import { PartialProfileGroup, ProfileGroup, PartialProfile, Profile } from '../index'
 import { BaseComponent } from './base.component'
+import { TmuxProfilesModalComponent, TmuxProfilesModalResult } from './tmuxProfilesModal.component'
 
 interface CollapsableProfileGroup extends ProfileGroup {
     collapsed: boolean
@@ -238,7 +239,79 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
                 click: () => this.editProfile(profile),
                 enabled: !(profile.isBuiltin ?? profile.isTemplate),
             },
+            ...this.profilesService.providerForProfile(profile)?.canAttachTmuxSession(profile) ? [
+                {
+                    type: 'normal' as const,
+                    label: this.translate.instant('Add tmux session profiles…'),
+                    click: () => this.addTmuxSessionProfiles(profile),
+                },
+            ] : [],
         ])
+    }
+
+    /**
+     * Creates one copy of the profile per tmux session (e.g. main, 0-10), each attaching to its
+     * session, so a host's sessions appear as a group in the sidebar in one step.
+     */
+    private async addTmuxSessionProfiles (profile: PartialProfile<Profile>): Promise<void> {
+        const provider = this.profilesService.providerForProfile(profile)
+        if (!provider?.canAttachTmuxSession(profile)) {
+            return
+        }
+        const modal = this.ngbModal.open(TmuxProfilesModalComponent)
+        modal.componentInstance.baseName = profile.name
+        modal.componentInstance.namePattern = this.tmuxProfileNamePattern(profile, provider)
+        modal.componentInstance.groupName = profile.group ? this.profilesService.resolveProfileGroupName(profile.group) : ''
+        const result: TmuxProfilesModalResult|null = await modal.result.catch(() => null)
+        if (!result) {
+            return
+        }
+
+        let groupId: string|undefined = undefined
+        if (result.groupName) {
+            const existing = this.config.store.groups.find(g => g.name?.toLowerCase() === result.groupName.toLowerCase())
+            if (existing) {
+                groupId = existing.id
+            } else {
+                const group: PartialProfileGroup<ProfileGroup> = { id: '', name: result.groupName }
+                await this.profilesService.newProfileGroup(group, { genId: true })
+                groupId = group.id
+            }
+        }
+
+        const taken = new Set(this.config.store.profiles.map(p => p.name))
+        for (const [i, session] of result.sessions.entries()) {
+            const copy = provider.withTmuxSession(profile, session)
+            if (!copy) {
+                continue
+            }
+            copy.name = result.namePattern.replace(/\{session\}/g, session)
+            if (taken.has(copy.name)) {
+                continue // already there, e.g. the profile this was started from
+            }
+            taken.add(copy.name)
+            copy.group = groupId
+            delete copy.isBuiltin
+            delete copy.isTemplate
+            if (result.pinFirst && i === 0) {
+                copy.weight = -1
+            } else {
+                delete copy.weight
+            }
+            await this.profilesService.newProfile(copy)
+        }
+        await this.config.save()
+    }
+
+    /** "{session}" in place of the profile's own session name, else the name followed by "tmux: {session}" */
+    private tmuxProfileNamePattern (profile: PartialProfile<Profile>, provider: ProfileProvider<Profile>): string {
+        const own = provider.getTmuxSessionName(profile)
+        if (own && profile.name.includes(own)) {
+            return profile.name.replace(own, '{session}')
+        }
+        // "host (.ssh/config)" → "host"
+        const base = profile.name.replace(/\s*\([^)]*\)\s*$/, '').trim() || profile.name
+        return `${base} tmux: {session}`
     }
 
     async groupContextMenu (group: PartialProfileGroup<CollapsableProfileGroup>, event: MouseEvent): Promise<void> {

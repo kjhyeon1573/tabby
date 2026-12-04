@@ -1,0 +1,45 @@
+.modal-header
+    h5.modal-title(translate) Add tmux session profiles
+.modal-body
+    .text-muted.mb-3 {{ 'One profile per session, each a copy of "{name}" that attaches to that session' | translate: { name: baseName } }}
+    .form-group
+        label(translate) Sessions
+        input.form-control(
+            type='text',
+            #input,
+            [(ngModel)]='sessionList',
+            placeholder='main, 0-10',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        .text-muted.small.mt-1(translate) Names separated by commas or spaces; "0-10" expands to the range
+    .form-group
+        label(translate) Profile name
+        input.form-control(
+            type='text',
+            [(ngModel)]='namePattern',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        .text-muted.small.mt-1
+            span(translate) "{session}" stands for the session name.
+            span &nbsp;
+            span(*ngIf='preview.length') {{ preview.join(', ') }}
+                span(*ngIf='sessions.length > preview.length') , …
+    .form-group
+        label(translate) Group
+        input.form-control(
+            type='text',
+            [(ngModel)]='groupName',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        .text-muted.small.mt-1(translate) Existing group by name, or a new one; empty keeps the profiles ungrouped
+    checkbox(
+        [(ngModel)]='pinFirst',
+        [text]='"Pin the first session to the top of the group" | translate'
+    )
+.modal-footer
+    .me-auto.text-muted(*ngIf='sessions.length') {{ 'Creates {count} profiles' | translate: { count: sessions.length } }}
+    button.btn.btn-primary((click)='ok()', [disabled]='!sessions.length', translate) Add
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
