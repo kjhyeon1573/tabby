@@ -1,7 +1,11 @@
 .modal-header
     h5.modal-title(translate) Add tmux session profiles
 .modal-body
-    .text-muted.mb-3 {{ 'One profile per session, each a copy of "{name}" that attaches to that session' | translate: { name: baseName } }}
+    //- strings with {placeholders} go through the directive: in text Angular reads "{" as an ICU message
+    .text-muted.mb-3(
+        translate='One profile per session, each a copy of "{name}" that attaches to that session',
+        [translateParams]='{name: baseName}'
+    )
     .form-group
         label(translate) Sessions
         input.form-control(
@@ -22,7 +26,7 @@
             (keyup.esc)='cancel()',
         )
         .text-muted.small.mt-1
-            span(translate) "{session}" stands for the session name.
+            span(translate='"{session}" stands for the session name.')
             span &nbsp;
             span(*ngIf='preview.length') {{ preview.join(', ') }}
                 span(*ngIf='sessions.length > preview.length') , …
@@ -40,6 +44,10 @@
         [text]='"Pin the first session to the top of the group" | translate'
     )
 .modal-footer
-    .me-auto.text-muted(*ngIf='sessions.length') {{ 'Creates {count} profiles' | translate: { count: sessions.length } }}
+    .me-auto.text-muted(
+        *ngIf='sessions.length',
+        translate='Creates {count} profiles',
+        [translateParams]='{count: sessions.length}'
+    )
     button.btn.btn-primary((click)='ok()', [disabled]='!sessions.length', translate) Add
     button.btn.btn-secondary((click)='cancel()', translate) Cancel
