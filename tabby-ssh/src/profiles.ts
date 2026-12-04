@@ -152,7 +152,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         const state = await this.tmuxStatus.getState(profile)
         if (!state) {
             const why = this.tmuxStatus.lastError(profile)
-            return { active: false, description: `cannot check tmux session "${session}" on ${host}${why ? `: ${why}` : ''}` }
+            return { active: false, error: true, description: `cannot check tmux session "${session}" on ${host}${why ? `: ${why}` : ''}` }
         }
         const info = state.sessions.get(session)
         if (!info) {

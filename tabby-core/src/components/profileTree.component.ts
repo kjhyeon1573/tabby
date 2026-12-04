@@ -51,6 +51,8 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
     /** Live status per profile id, filled by ProfileProvider.getProfileStatus (e.g. tmux session exists) */
     profileStatus: Record<string, ProfileStatus|undefined> = {}
     activeProfileColor = 'var(--bs-green)'
+    /** Icon colour of a profile whose status could not be checked (host unreachable, query refused) */
+    errorProfileColor = 'var(--bs-red)'
     private statusTimer: ReturnType<typeof setInterval>|null = null
     private alignedNamesSignature = ''
 
