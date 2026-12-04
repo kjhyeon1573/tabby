@@ -46,7 +46,7 @@
                             )
                                 profile-icon.ms-1(
                                     [icon]='profile.icon',
-                                    [color]='profileStatus[profile.id]?.active ? activeProfileColor : profile.color',
+                                    [color]='profileStatus[profile.id]?.error ? errorProfileColor : profileStatus[profile.id]?.active ? activeProfileColor : profile.color',
                                     [attr.title]='profileStatus[profile.id]?.description'
                                 )
                             .profile-label.ms-2

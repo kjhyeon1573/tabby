@@ -73,6 +73,8 @@ export interface ProfileStatus {
     busy?: boolean
     /** Something reports that it is working in the session (e.g. Claude Code between a prompt and its reply) */
     working?: boolean
+    /** The state could not be determined (e.g. the host is unreachable); the sidebar shows the profile in red */
+    error?: boolean
 }
 
 export abstract class ProfileProvider<P extends Profile> {
