@@ -93,6 +93,8 @@ export abstract class Frontend {
 
     abstract supportsBracketedPaste (): boolean
     abstract isAlternateScreenActive (): boolean
+    /** Text of the line the cursor is on, trailing blanks removed */
+    abstract getCursorLine (): string
 
     /**
      * Reset terminal modes (mouse tracking, bracketed paste, etc.)

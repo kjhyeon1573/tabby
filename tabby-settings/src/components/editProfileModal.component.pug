@@ -68,6 +68,12 @@
                     .description(translate) Connection name will be used instead
                 toggle([(ngModel)]='profile.disableDynamicTitle')
 
+            .form-line(*ngIf='hostApp.platform === Platform.macOS')
+                .header
+                    .title(translate) Switch to Latin input when focused
+                    .description(translate) For tools that never take Korean, Japanese or Chinese text; needs "Switch to Latin input" enabled in Terminal settings
+                toggle([(ngModel)]='profile.latinInputOnFocus')
+
             .form-line
                 .header
                     .title(translate) When a session ends

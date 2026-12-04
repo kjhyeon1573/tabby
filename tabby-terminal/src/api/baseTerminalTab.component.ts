@@ -3,7 +3,7 @@ import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
 import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
-import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, TabContextMenuItemProvider, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined } from 'tabby-core'
+import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, TabContextMenuItemProvider, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined, InputSourceService } from 'tabby-core'
 
 import { BaseSession } from '../session'
 
@@ -120,6 +120,9 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected zone: NgZone
     protected app: AppService
     protected hostApp: HostAppService
+    protected inputSource: InputSourceService
+    private passwordPromptTimer: ReturnType<typeof setTimeout>|null = null
+    private lastPasswordPrompt: string|null = null
     protected hotkeys: HotkeysService
     protected platform: PlatformService
     protected notifications: NotificationsService
@@ -199,6 +202,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.zone = injector.get(NgZone)
         this.app = injector.get(AppService)
         this.hostApp = injector.get(HostAppService)
+        this.inputSource = injector.get(InputSourceService)
         this.hotkeys = injector.get(HotkeysService)
         this.platform = injector.get(PlatformService)
         this.notifications = injector.get(NotificationsService)
@@ -371,6 +375,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.focused$.subscribe(() => {
             this.configure()
             this.frontend?.focus()
+            this.inputSource.onTerminalFocus(this.profile)
         })
 
         this.subscribeUntilDestroyed(this.platform.themeChanged$, () => {
@@ -812,6 +817,34 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         return this.hostApp.platform === Platform.macOS && this.config.store.appearance.tabsLocation !== 'top' && this.config.store.appearance.frame === 'thin'
     }
 
+    /**
+     * Once output settles, looks at the cursor line for a password prompt and switches the keyboard
+     * to the Latin input source (focused tab only, once per prompt)
+     */
+    private schedulePasswordPromptCheck (): void {
+        if (this.inputSource.mode === 'off' || !this.hasFocus) {
+            return
+        }
+        if (this.passwordPromptTimer) {
+            clearTimeout(this.passwordPromptTimer)
+        }
+        this.passwordPromptTimer = setTimeout(() => {
+            this.passwordPromptTimer = null
+            if (!this.frontend || !this.hasFocus) {
+                return
+            }
+            const line = this.frontend.getCursorLine()
+            if (!InputSourceService.isPasswordPrompt(line)) {
+                this.lastPasswordPrompt = null
+                return
+            }
+            if (line !== this.lastPasswordPrompt) {
+                this.lastPasswordPrompt = line
+                this.inputSource.onPasswordPrompt()
+            }
+        }, 150)
+    }
+
     protected attachSessionHandler <T> (observable: Observable<T>, handler: (v: T) => void): void {
         this.sessionHandlers.subscribe(observable, handler)
     }
@@ -826,6 +859,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             if (this.enablePassthrough) {
                 this.output.next(data)
                 this.write(data)
+                this.schedulePasswordPromptCheck()
             }
         })
 

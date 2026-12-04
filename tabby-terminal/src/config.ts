@@ -43,6 +43,8 @@ export class TerminalConfigProvider extends ConfigProvider {
             copyAsHTML: true,
             scrollOnInput: true,
             altIsMeta: false,
+            switchToLatinInput: 'passwords',
+            latinInputSource: 'com.apple.keylayout.ABC',
             wordSeparator: ' ()[]{}\'"',
             colorScheme: {
                 __nonStructural: true,

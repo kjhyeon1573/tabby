@@ -1,5 +1,6 @@
 import { Component, Input, ViewChild, ElementRef } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
+import { InputSourceService } from '../services/inputSource.service'
 
 /** @hidden */
 @Component({
@@ -15,9 +16,13 @@ export class PromptModalComponent {
 
     constructor (
         private modalInstance: NgbActiveModal,
+        private inputSource: InputSourceService,
     ) { }
 
     ngOnInit (): void {
+        if (this.password) {
+            this.inputSource.onPasswordPrompt()
+        }
         setTimeout(() => {
             this.input.nativeElement.focus()
         })

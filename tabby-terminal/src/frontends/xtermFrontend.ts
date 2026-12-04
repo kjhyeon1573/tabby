@@ -842,6 +842,11 @@ export class XTermFrontend extends Frontend {
         return this.xterm.buffer.active.type === 'alternate'
     }
 
+    getCursorLine (): string {
+        const buffer = this.xterm.buffer.active
+        return buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true).trimEnd() ?? ''
+    }
+
     private setFontSize () {
         const scale = Math.pow(1.1, this.zoom)
         this.xterm.options.fontSize = this.configuredFontSize * scale

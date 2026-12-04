@@ -16,6 +16,8 @@ export interface Profile {
     color: string | null
     disableDynamicTitle: boolean
     behaviorOnSessionEnd: 'auto'|'keep'|'reconnect'|'close'
+    /** Switch the keyboard to the Latin input source whenever this profile's tab takes focus (macOS) */
+    latinInputOnFocus: boolean
 
     weight: number
     isBuiltin: boolean

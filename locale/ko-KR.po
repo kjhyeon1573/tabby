@@ -2671,3 +2671,30 @@ msgstr "첫 번째 세션을 그룹 맨 위에 고정"
 
 msgid "Creates {count} profiles"
 msgstr "프로필 {count}개를 만듭니다"
+
+msgid "Switch to Latin input"
+msgstr "영문 입력으로 전환"
+
+msgid "Changes the keyboard input source so a Korean, Japanese or Chinese IME does not swallow what you type"
+msgstr "한글·일본어·중국어 입력기가 켜져 있어도 입력이 깨지지 않도록 키보드 입력 소스를 바꿉니다"
+
+msgid "Never"
+msgstr "안 함"
+
+msgid "At password prompts and in profiles that ask for it"
+msgstr "암호 프롬프트에서, 그리고 옵션을 켠 프로필에서"
+
+msgid "Whenever a terminal takes focus"
+msgstr "터미널이 포커스를 받을 때마다"
+
+msgid "Latin input source"
+msgstr "영문 입력 소스"
+
+msgid "Input source ID to switch to; the default is the ABC layout"
+msgstr "전환할 입력 소스 ID. 기본값은 ABC 자판입니다"
+
+msgid "Switch to Latin input when focused"
+msgstr "포커스 시 영문 입력으로 전환"
+
+msgid "For tools that never take Korean, Japanese or Chinese text; needs \"Switch to Latin input\" enabled in Terminal settings"
+msgstr "한글·일본어·중국어를 칠 일이 없는 도구용. 터미널 설정의 \"영문 입력으로 전환\"이 켜져 있어야 합니다"

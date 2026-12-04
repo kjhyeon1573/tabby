@@ -2671,3 +2671,30 @@ msgstr "最初のセッションをグループの先頭に固定"
 
 msgid "Creates {count} profiles"
 msgstr "プロファイルを {count} 個作成します"
+
+msgid "Switch to Latin input"
+msgstr "英字入力に切り替え"
+
+msgid "Changes the keyboard input source so a Korean, Japanese or Chinese IME does not swallow what you type"
+msgstr "韓国語・日本語・中国語の IME が入力を奪わないよう、キーボード入力ソースを切り替えます"
+
+msgid "Never"
+msgstr "しない"
+
+msgid "At password prompts and in profiles that ask for it"
+msgstr "パスワード入力時と、オプションを有効にしたプロファイルで"
+
+msgid "Whenever a terminal takes focus"
+msgstr "ターミナルがフォーカスを得るたびに"
+
+msgid "Latin input source"
+msgstr "英字入力ソース"
+
+msgid "Input source ID to switch to; the default is the ABC layout"
+msgstr "切り替え先の入力ソース ID。既定は ABC 配列です"
+
+msgid "Switch to Latin input when focused"
+msgstr "フォーカス時に英字入力へ切り替え"
+
+msgid "For tools that never take Korean, Japanese or Chinese text; needs \"Switch to Latin input\" enabled in Terminal settings"
+msgstr "韓国語・日本語・中国語を入力しないツール向け。ターミナル設定の「英字入力に切り替え」が有効である必要があります"

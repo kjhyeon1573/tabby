@@ -23,6 +23,7 @@ export * from './commands'
 
 export { AppService } from '../services/app.service'
 export { ConfigService, configMerge, ConfigProxy, ProxifiedConfig, FullyDefined } from '../services/config.service'
+export { InputSourceService, LatinInputMode } from '../services/inputSource.service'
 export { DockingService, Screen } from '../services/docking.service'
 export { Logger, ConsoleLogger, LogService } from '../services/log.service'
 export { HomeBaseService } from '../services/homeBase.service'

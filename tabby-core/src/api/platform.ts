@@ -256,6 +256,17 @@ export abstract class PlatformService {
         throw new Error('Not implemented')
     }
 
+    /** ID of the active keyboard input source (e.g. com.apple.keylayout.ABC), or null when unsupported */
+    async getInputSource (): Promise<string|null> {
+        return null
+    }
+
+    /** Switches the keyboard input source; false when unsupported or the source is not enabled */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    async selectInputSource (_id: string): Promise<boolean> {
+        return false
+    }
+
     getTheme (): PlatformTheme {
         return 'dark'
     }

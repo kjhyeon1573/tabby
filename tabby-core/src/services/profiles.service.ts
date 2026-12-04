@@ -28,6 +28,7 @@ export class ProfilesService {
         isTemplate: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
+        latinInputOnFocus: false,
     }
 
     constructor (

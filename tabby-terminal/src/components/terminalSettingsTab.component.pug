@@ -55,6 +55,29 @@ div.mt-4
             (ngModelChange)='config.save()',
         )
 
+    .form-line(*ngIf='hostApp.platform === Platform.macOS')
+        .header
+            .title(translate) Switch to Latin input
+            .description(translate) Changes the keyboard input source so a Korean, Japanese or Chinese IME does not swallow what you type
+        select.form-control(
+            [(ngModel)]='config.store.terminal.switchToLatinInput',
+            (ngModelChange)='config.save()',
+        )
+            option(ngValue='off', translate) Never
+            option(ngValue='passwords', translate) At password prompts and in profiles that ask for it
+            option(ngValue='always', translate) Whenever a terminal takes focus
+
+    .form-line(*ngIf='hostApp.platform === Platform.macOS && config.store.terminal.switchToLatinInput !== "off"')
+        .header
+            .title(translate) Latin input source
+            .description(translate) Input source ID to switch to; the default is the ABC layout
+        input.form-control(
+            type='text',
+            placeholder='com.apple.keylayout.ABC',
+            [(ngModel)]='config.store.terminal.latinInputSource',
+            (ngModelChange)='config.save()',
+        )
+
     .form-line
         .header
             .title(translate) Scroll on input
