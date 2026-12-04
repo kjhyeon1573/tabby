@@ -29,11 +29,13 @@ const PS_MARKER = '--tabby-ps--'
 const POLL_COMMAND = `date +%s; echo "$HOME"; tmux -u list-sessions -F '${TMUX_LIST_SESSIONS_FORMAT}' 2>/dev/null; echo '${PS_MARKER}'; ps -eo pid=,ppid=,comm= 2>/dev/null`
 
 /** How long a poll result is reused: a channel on an open connection is cheap, a new ssh process is not */
-const TTL_OVER_SESSION_MS = 1500
-const TTL_OVER_SSH_MS = 4000
-/** After a failed poll, the next attempt waits this long, doubling per failure up to the maximum */
-const RETRY_AFTER_FAILURE_MS = 5000
-const MAX_RETRY_MS = 30000
+const TTL_OVER_SESSION_MS = 2000
+const TTL_OVER_SSH_MS = 8000
+/**
+ * After a failed poll the next attempt waits this long. Short on purpose: a failed attempt costs
+ * one quickly-failing ssh process, and the sidebar should turn back as soon as the network does.
+ */
+const RETRY_AFTER_FAILURE_MS = 2000
 const EXEC_TIMEOUT_MS = 8000
 
 /** Escapes a value for use inside single quotes in a POSIX shell command */
@@ -44,6 +46,8 @@ export function shellQuote (value: string): string {
 interface HostEntry {
     at: number
     ttl: number
+    /** The poll is still running: no new one starts until it settles, however long it takes */
+    pending: boolean
     state: Promise<RemoteTmuxState|null>
     failures: number
     retryAt: number
@@ -91,7 +95,7 @@ export class SSHTmuxStatusService {
         const key = this.hostKey(full)
         const now = Date.now()
         let entry = this.hosts.get(key)
-        if (!entry || now - entry.at > entry.ttl) {
+        if (!entry || !entry.pending && now - entry.at > entry.ttl) {
             if (entry?.failures && now < entry.retryAt) {
                 return entry.state
             }
@@ -99,20 +103,25 @@ export class SSHTmuxStatusService {
             const fresh: HostEntry = {
                 at: now,
                 ttl: TTL_OVER_SESSION_MS,
+                pending: true,
                 failures: previous?.failures ?? 0,
                 retryAt: 0,
                 lastError: previous?.lastError ?? null,
                 state: Promise.resolve(null),
             }
             fresh.state = this.poll(full, fresh).then(state => {
+                fresh.pending = false
                 fresh.failures = 0
                 fresh.lastError = null
                 return state
             }).catch(err => {
+                fresh.pending = false
                 fresh.failures += 1
                 fresh.lastError = String(err?.message ?? err)
-                fresh.retryAt = Date.now() + Math.min(MAX_RETRY_MS, RETRY_AFTER_FAILURE_MS * 2 ** (fresh.failures - 1))
-                this.logger.warn(`tmux poll of ${key} failed: ${fresh.lastError}`)
+                fresh.retryAt = Date.now() + RETRY_AFTER_FAILURE_MS
+                if (fresh.failures === 1) {
+                    this.logger.warn(`tmux poll of ${key} failed: ${fresh.lastError}`)
+                }
                 return null
             })
             this.hosts.set(key, fresh)
