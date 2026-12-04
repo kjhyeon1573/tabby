@@ -1,7 +1,18 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
+import { execFileSync } from 'child_process'
+import * as fs from 'fs'
 import { build as builder } from 'electron-builder'
 import * as vars from './vars.mjs'
+
+// Native helper that switches the keyboard input source (build/mac/input-source.swift); it ships
+// in Resources/extras/macos. Without swiftc the app still builds, only the switching is unavailable.
+try {
+    fs.mkdirSync('extras/macos', { recursive: true })
+    execFileSync('swiftc', ['-O', '-o', 'extras/macos/input-source', 'build/mac/input-source.swift'], { stdio: 'inherit' })
+} catch (e) {
+    console.warn('Could not build extras/macos/input-source:', e.message)
+}
 
 const isTag = (process.env.GITHUB_REF || '').startsWith('refs/tags/')
 

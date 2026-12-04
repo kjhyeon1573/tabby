@@ -511,4 +511,35 @@ class ElectronDirectoryDownload extends DirectoryDownload {
     close (): void {
         this.electron.powerSaveBlocker.stop(this.powerSaveBlocker)
     }
+
+    async getInputSource (): Promise<string|null> {
+        const helper = this.inputSourceHelper()
+        if (!helper) {
+            return null
+        }
+        const [stdout] = await execFile(helper, [], { timeout: 3000 })
+        return stdout.toString().trim() || null
+    }
+
+    async selectInputSource (id: string): Promise<boolean> {
+        const helper = this.inputSourceHelper()
+        if (!helper) {
+            return false
+        }
+        try {
+            await execFile(helper, [id], { timeout: 3000 })
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /** extras/macos/input-source next to the app bundle's resources (see build/mac/input-source.swift) */
+    private inputSourceHelper (): string|null {
+        if (process.platform !== 'darwin') {
+            return null
+        }
+        const helper = path.join(this.electron.app.getAppPath(), '..', 'extras', 'macos', 'input-source')
+        return fsSync.existsSync(helper) ? helper : null
+    }
 }
