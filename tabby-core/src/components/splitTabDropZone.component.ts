@@ -4,6 +4,7 @@ import { AppService } from '../services/app.service'
 import { BaseTabComponent } from './baseTab.component'
 import { SelfPositioningComponent } from './selfPositioning.component'
 import { SplitDropZoneInfo, SplitTabComponent } from './splitTab.component'
+import { ProfileDragItem } from './profileDrag'
 
 /** @hidden */
 @Component({
@@ -23,7 +24,7 @@ import { SplitDropZoneInfo, SplitTabComponent } from './splitTab.component'
 export class SplitTabDropZoneComponent extends SelfPositioningComponent {
     @Input() dropZone: SplitDropZoneInfo
     @Input() parent: SplitTabComponent
-    @Output() tabDropped = new EventEmitter<BaseTabComponent>()
+    @Output() tabDropped = new EventEmitter<BaseTabComponent|ProfileDragItem>()
     @HostBinding('class.active') isActive = false
     @HostBinding('class.highlighted') isHighlighted = false
 
@@ -39,7 +40,10 @@ export class SplitTabDropZoneComponent extends SelfPositioningComponent {
         })
     }
 
-    canActivateFor (tab: BaseTabComponent): boolean {
+    canActivateFor (tab: BaseTabComponent|ProfileDragItem): boolean {
+        if (tab instanceof ProfileDragItem) {
+            return true // a profile from the sidebar can open in any position
+        }
         const allTabs = this.parent.getAllTabs()
         return !(
             tab === this.parent ||

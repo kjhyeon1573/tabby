@@ -17,6 +17,8 @@ import { SafeModeModalComponent } from './safeModeModal.component'
 import { TabBodyComponent } from './tabBody.component'
 import { SplitTabComponent } from './splitTab.component'
 import { AppService, Command, CommandLocation, FileTransfer, HostWindowService, PlatformService } from '../api'
+import { ProfilesService } from '../services/profiles.service'
+import { ProfileDragItem } from './profileDrag'
 
 function makeTabAnimation (dimension: string, size: number) {
     return [
@@ -84,6 +86,7 @@ export class AppRootComponent {
         public hostWindow: HostWindowService,
         public hostApp: HostAppService,
         public config: ConfigService,
+        private profilesService: ProfilesService,
         public app: AppService,
         platform: PlatformService,
         log: LogService,
@@ -252,6 +255,10 @@ export class AppRootComponent {
     }
 
     onTabsReordered (event: CdkDragDrop<BaseTabComponent[]>) {
+        if (event.item.data instanceof ProfileDragItem) {
+            this.openDroppedProfile(event.item.data, event.currentIndex)
+            return
+        }
         const tab: BaseTabComponent = event.item.data
         if (!this.app.tabs.includes(tab)) {
             if (tab.parent instanceof SplitTabComponent) {
@@ -264,6 +271,16 @@ export class AppRootComponent {
         const index = target ? this.app.tabs.indexOf(target) : this.app.tabs.length
         const from = this.app.tabs.indexOf(tab)
         this.app.moveTabToIndex(tab, from >= 0 && from < index ? index - 1 : index)
+    }
+
+    /** A sidebar profile dropped on the tab bar opens as a new tab at that position */
+    private async openDroppedProfile (item: ProfileDragItem, index: number): Promise<void> {
+        const tab = await this.profilesService.openNewTabForProfile(item.profile)
+        if (!tab) {
+            return
+        }
+        const target = this.app.visibleTabs.filter(t => t !== tab)[index] as BaseTabComponent|undefined
+        this.app.moveTabToIndex(tab, target ? this.app.tabs.indexOf(target) : this.app.tabs.length - 1)
     }
 
     onTransfersChange () {

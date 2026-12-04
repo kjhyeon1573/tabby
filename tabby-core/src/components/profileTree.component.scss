@@ -263,3 +263,20 @@ input {
     right: -4px;
     cursor: col-resize;
 }
+
+// the row being dragged out of the sidebar (rendered by CDK at the body level)
+.profile-drag-preview {
+    display: flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 13px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    opacity: 0.9;
+
+    .actions, .profile-detail {
+        display: none;
+    }
+}

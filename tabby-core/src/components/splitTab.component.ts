@@ -5,6 +5,8 @@ import { TabRecoveryProvider, RecoveryToken } from '../api/tabRecovery'
 import { TabsService, NewTabParameters } from '../services/tabs.service'
 import { HotkeysService } from '../services/hotkeys.service'
 import { TabRecoveryService } from '../services/tabRecovery.service'
+import { ProfilesService } from '../services/profiles.service'
+import { ProfileDragItem } from './profileDrag'
 
 export type SplitOrientation = 'v' | 'h'
 export type SplitDirection = 'r' | 't' | 'b' | 'l'
@@ -269,7 +271,7 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
         private hotkeys: HotkeysService,
         private tabsService: TabsService,
         private tabRecovery: TabRecoveryService,
-        injector: Injector,
+        private injector: Injector,
     ) {
         super(injector)
         this.root = new SplitContainer()
@@ -771,8 +773,12 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     }
 
     /** @hidden */
-    onTabDropped (tab: BaseTabComponent, zone: SplitDropZoneInfo) { // eslint-disable-line @typescript-eslint/explicit-module-boundary-types
+    onTabDropped (tab: BaseTabComponent|ProfileDragItem, zone: SplitDropZoneInfo) { // eslint-disable-line @typescript-eslint/explicit-module-boundary-types
         if (tab === this) {
+            return
+        }
+        if (tab instanceof ProfileDragItem) {
+            this.openProfileAt(tab, zone)
             return
         }
 
@@ -782,6 +788,22 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
             this.add(tab, zone.container.children[zone.position], zone.container.orientation === 'h' ? 'r' : 'b')
         }
         this.tabAdopted.next(tab)
+    }
+
+    /** Opens a sidebar profile dropped on one of this tab's drop zones as a new pane there */
+    private async openProfileAt (item: ProfileDragItem, zone: SplitDropZoneInfo): Promise<void> {
+        // resolved lazily: ProfilesService depends on AppService, which knows about split tabs
+        const params = await this.injector.get(ProfilesService).newTabParametersForProfile(item.profile)
+        if (!params) {
+            return
+        }
+        const tab = this.tabsService.create(params)
+        if (zone.type === 'relative') {
+            await this.add(tab, zone.relativeTo ?? null, zone.side)
+        } else {
+            await this.add(tab, zone.container.children[zone.position], zone.container.orientation === 'h' ? 'r' : 'b')
+        }
+        this.focus(tab)
     }
 
     destroy (): void {
