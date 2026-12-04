@@ -153,6 +153,9 @@ export class XTermFrontend extends Frontend {
             allowTransparency: true,
             allowProposedApi: true,
             overviewRuler: { width: 8 },
+            // Option+drag selects text even while a program (tmux, vim, a TUI) has mouse
+            // reporting on; without this xterm.js ignores the modifier on macOS.
+            macOptionClickForcesSelection: true,
             windowsPty: process.platform === 'win32' ? {
                 backend: this.configService.store.terminal.useConPTY ? 'conpty' : 'winpty',
                 buildNumber: this.configService.store.terminal.useConPTY && isWindowsBuild(WIN_BUILD_BUNDLED_CONPTY_SUPPORTED)
