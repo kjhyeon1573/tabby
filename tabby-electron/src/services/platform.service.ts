@@ -372,6 +372,51 @@ export class ElectronPlatformService extends PlatformService {
             return 'light'
         }
     }
+
+    async getInputSource (): Promise<string|null> {
+        const helper = this.inputSourceHelper()
+        if (!helper) {
+            return null
+        }
+        const [stdout] = await execFile(helper, [], { timeout: 3000 })
+        return stdout.toString().trim() || null
+    }
+
+    async selectInputSource (id: string): Promise<boolean> {
+        const helper = this.inputSourceHelper()
+        if (!helper) {
+            throw new Error(`input-source helper not found (looked in ${this.inputSourceHelperCandidates().join(', ')})`)
+        }
+        try {
+            await execFile(helper, [id], { timeout: 3000 })
+            return true
+        } catch (err) {
+            const e = err as { stderr?: Buffer|string, message?: string }
+            const stderr = (e.stderr ?? '').toString().trim()
+            throw new Error(stderr ? stderr : e.message ?? String(err))
+        }
+    }
+
+    /** extras/macos/input-source in the app's resources (see build/mac/input-source.swift) */
+    private inputSourceHelper (): string|null {
+        return this.inputSourceHelperCandidates().find(x => fsSync.existsSync(x)) ?? null
+    }
+
+    private inputSourceHelperCandidates (): string[] {
+        if (process.platform !== 'darwin') {
+            return []
+        }
+        const candidates: string[] = []
+        if (process.resourcesPath) {
+            candidates.push(path.join(process.resourcesPath, 'extras', 'macos', 'input-source'))
+        }
+        try {
+            candidates.push(path.join(this.electron.app.getAppPath(), '..', 'extras', 'macos', 'input-source'))
+        } catch {
+            // no remote app object in this context
+        }
+        return candidates
+    }
 }
 
 class ElectronFileUpload extends FileUpload {
@@ -510,50 +555,5 @@ class ElectronDirectoryDownload extends DirectoryDownload {
 
     close (): void {
         this.electron.powerSaveBlocker.stop(this.powerSaveBlocker)
-    }
-
-    async getInputSource (): Promise<string|null> {
-        const helper = this.inputSourceHelper()
-        if (!helper) {
-            return null
-        }
-        const [stdout] = await execFile(helper, [], { timeout: 3000 })
-        return stdout.toString().trim() || null
-    }
-
-    async selectInputSource (id: string): Promise<boolean> {
-        const helper = this.inputSourceHelper()
-        if (!helper) {
-            throw new Error(`input-source helper not found (looked in ${this.inputSourceHelperCandidates().join(', ')})`)
-        }
-        try {
-            await execFile(helper, [id], { timeout: 3000 })
-            return true
-        } catch (err) {
-            const e = err as { stderr?: Buffer|string, message?: string }
-            const stderr = (e.stderr ?? '').toString().trim()
-            throw new Error(stderr ? stderr : e.message ?? String(err))
-        }
-    }
-
-    /** extras/macos/input-source in the app's resources (see build/mac/input-source.swift) */
-    private inputSourceHelper (): string|null {
-        return this.inputSourceHelperCandidates().find(x => fsSync.existsSync(x)) ?? null
-    }
-
-    private inputSourceHelperCandidates (): string[] {
-        if (process.platform !== 'darwin') {
-            return []
-        }
-        const candidates: string[] = []
-        if (process.resourcesPath) {
-            candidates.push(path.join(process.resourcesPath, 'extras', 'macos', 'input-source'))
-        }
-        try {
-            candidates.push(path.join(this.electron.app.getAppPath(), '..', 'extras', 'macos', 'input-source'))
-        } catch {
-            // no remote app object in this context
-        }
-        return candidates
     }
 }
