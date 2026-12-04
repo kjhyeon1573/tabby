@@ -261,7 +261,7 @@ export abstract class PlatformService {
         return null
     }
 
-    /** Switches the keyboard input source; false when unsupported or the source is not enabled */
+    /** Switches the keyboard input source; false when unsupported, throws when the switch itself fails */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async selectInputSource (_id: string): Promise<boolean> {
         return false

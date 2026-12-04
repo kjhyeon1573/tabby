@@ -67,12 +67,12 @@ export class InputSourceService {
         try {
             if (!await this.platform.selectInputSource(this.sourceID) && !this.warned) {
                 this.warned = true
-                this.logger.warn(`could not switch the input source to ${this.sourceID}`)
+                this.logger.warn(`input source switching is not supported on this platform`)
             }
         } catch (err) {
             if (!this.warned) {
                 this.warned = true
-                this.logger.warn(`could not switch the input source: ${String(err)}`)
+                this.logger.warn(`could not switch the input source to ${this.sourceID}: ${err instanceof Error ? err.message : String(err)}`)
             }
         }
     }
