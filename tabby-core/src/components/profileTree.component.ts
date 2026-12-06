@@ -15,6 +15,7 @@ import { SplitTabComponent } from './splitTab.component'
 import { PartialProfileGroup, ProfileGroup, PartialProfile, Profile } from '../index'
 import { BaseComponent } from './base.component'
 import { TmuxProfilesModalComponent, TmuxProfilesModalResult } from './tmuxProfilesModal.component'
+import { CloneGroupModalComponent, CloneGroupModalResult, commonNamePrefix } from './cloneGroupModal.component'
 import { ProfileDragItem } from './profileDrag'
 import { CdkDrag } from '@angular/cdk/drag-drop'
 
@@ -332,7 +333,80 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
                 click: () => this.editProfileGroup(group),
                 enabled: group.editable,
             },
+            ...this.hostProfilesOf(group).length ? [
+                {
+                    type: 'normal' as const,
+                    label: this.translate.instant('Duplicate group for another host…'),
+                    click: () => this.cloneGroupForHost(group),
+                },
+            ] : [],
         ])
+    }
+
+    /** Profiles in the group that connect to a host (ssh), i.e. that withHost can re-point */
+    private hostProfilesOf (group: PartialProfileGroup<CollapsableProfileGroup>): PartialProfile<Profile>[] {
+        return (group.profiles ?? []).filter(p => !!this.profilesService.providerForProfile(p)?.getHostInfo(p))
+    }
+
+    /**
+     * Copies every host profile of a group (e.g. the per-tmux-session profiles of one machine) into a
+     * new group pointed at another host, so a second machine is set up in one step.
+     */
+    private async cloneGroupForHost (group: PartialProfileGroup<CollapsableProfileGroup>): Promise<void> {
+        const sources = this.hostProfilesOf(group)
+        if (!sources.length) {
+            return
+        }
+        const info = this.profilesService.providerForProfile(sources[0])!.getHostInfo(sources[0])!
+        const modal = this.ngbModal.open(CloneGroupModalComponent)
+        const instance: CloneGroupModalComponent = modal.componentInstance
+        instance.sourceGroupName = group.name
+        instance.sourceNames = sources.map(p => p.name)
+        instance.groupName = ''
+        instance.host = ''
+        instance.port = info.port ?? null
+        instance.user = info.user ?? ''
+        instance.privateKey = info.privateKeys?.[0] ?? ''
+        instance.namePrefix = sources.length > 1 ? commonNamePrefix(sources.map(p => p.name)) : ''
+        instance.newNamePrefix = instance.namePrefix
+        const result: CloneGroupModalResult|null = await modal.result.catch(() => null)
+        if (!result) {
+            return
+        }
+
+        const existing = this.config.store.groups.find(g => g.name?.toLowerCase() === result.groupName.toLowerCase())
+        let groupId: string = existing?.id ?? ''
+        if (!existing) {
+            const newGroup: PartialProfileGroup<ProfileGroup> = { id: '', name: result.groupName }
+            if (group.icon) {
+                newGroup.icon = group.icon
+            }
+            if (group.color) {
+                newGroup.color = group.color
+            }
+            await this.profilesService.newProfileGroup(newGroup, { genId: true })
+            groupId = newGroup.id
+        }
+
+        const taken = new Set(this.config.store.profiles.map(p => p.name))
+        for (const source of sources) {
+            const copy = this.profilesService.providerForProfile(source)?.withHost(source, result.hostInfo)
+            if (!copy) {
+                continue
+            }
+            copy.name = result.namePrefix && source.name.startsWith(result.namePrefix)
+                ? result.newNamePrefix + source.name.slice(result.namePrefix.length)
+                : source.name
+            if (taken.has(copy.name)) {
+                continue
+            }
+            taken.add(copy.name)
+            copy.group = groupId
+            delete copy.isBuiltin
+            delete copy.isTemplate
+            await this.profilesService.newProfile(copy)
+        }
+        await this.config.save()
     }
 
     private async tabStateChanged (): Promise<void> {

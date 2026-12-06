@@ -2710,3 +2710,24 @@ msgstr "一度"
 
 msgid "Until Tabby is activated"
 msgstr "Tabby をアクティブにするまで"
+
+msgid "Duplicate group for another host…"
+msgstr "別のホスト用にグループを複製…"
+
+msgid "Duplicate group for another host"
+msgstr "別のホスト用にグループを複製"
+
+msgid "Copies every profile in \"{group}\" with the connection settings below; everything else (tmux sessions, icons, colors, order) stays the same"
+msgstr "\"{group}\" のすべてのプロファイルを下の接続設定で複製します。その他(tmux セッション、アイコン、色、順序)はそのままです"
+
+msgid "New group"
+msgstr "新しいグループ"
+
+msgid "Private key"
+msgstr "秘密鍵"
+
+msgid "Path of the key file; empty keeps the source profiles' keys (or the agent)"
+msgstr "鍵ファイルのパス。空なら元のプロファイルの鍵(またはエージェント)を使います"
+
+msgid "Replace \"{prefix}\" at the start of each name with"
+msgstr "名前の先頭の \"{prefix}\" を次に置き換える"

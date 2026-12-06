@@ -1,5 +1,5 @@
 import { Injectable, InjectFlags, Injector } from '@angular/core'
-import { NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfileStatus, TMUX_WORKING_ACTIVITY_TIMEOUT_MS, isTmuxJobCommand, tmuxSessionNameFromArgs } from 'tabby-core'
+import { NewTabParameters, PartialProfile, TranslateService, QuickConnectProfileProvider, ProfileStatus, ProfileHostInfo, TMUX_WORKING_ACTIVITY_TIMEOUT_MS, isTmuxJobCommand, tmuxSessionNameFromArgs } from 'tabby-core'
 import { SSHProfileSettingsComponent } from './components/sshProfileSettings.component'
 import { SSHTabComponent } from './components/sshTab.component'
 import { PasswordStorageService } from './services/passwordStorage.service'
@@ -189,6 +189,39 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
         const copy: PartialProfile<SSHProfile> = JSON.parse(JSON.stringify(profile))
         delete copy.id
         copy.options = { ...copy.options, tmuxSession: session }
+        return copy
+    }
+
+    getHostInfo (profile: PartialProfile<SSHProfile>): ProfileHostInfo|null {
+        if (!profile.options?.host) {
+            return null
+        }
+        return {
+            host: profile.options.host,
+            port: profile.options.port,
+            user: profile.options.user,
+            privateKeys: profile.options.privateKeys,
+        }
+    }
+
+    withHost (profile: PartialProfile<SSHProfile>, info: ProfileHostInfo): PartialProfile<SSHProfile>|null {
+        if (!profile.options?.host) {
+            return null
+        }
+        const copy: PartialProfile<SSHProfile> = JSON.parse(JSON.stringify(profile))
+        delete copy.id
+        copy.options = { ...copy.options, host: info.host }
+        if (info.port) {
+            copy.options.port = info.port
+        } else {
+            delete copy.options.port
+        }
+        if (info.user !== undefined) {
+            copy.options.user = info.user
+        }
+        if (info.privateKeys) {
+            copy.options.privateKeys = info.privateKeys
+        }
         return copy
     }
 
