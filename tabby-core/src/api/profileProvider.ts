@@ -62,6 +62,14 @@ export interface ProfileSettingsComponent<P extends Profile, PP extends ProfileP
 }
 
 /** Live state of a profile shown in the profile sidebar (e.g. whether its tmux session exists) */
+/** The remote endpoint a connectable profile talks to, for copying a profile onto another host */
+export interface ProfileHostInfo {
+    host: string
+    port?: number
+    user?: string
+    privateKeys?: string[]
+}
+
 export interface ProfileStatus {
     active: boolean
     description?: string
@@ -126,6 +134,21 @@ export abstract class ProfileProvider<P extends Profile> {
      */
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     withTmuxSession (_profile: PartialProfile<P>, _session: string): PartialProfile<P>|null {
+        return null
+    }
+
+    /** The host this profile connects to, or null for profiles without one (local shells, serial ports) */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    getHostInfo (_profile: PartialProfile<P>): ProfileHostInfo|null {
+        return null
+    }
+
+    /**
+     * A copy of the profile (without id) pointed at another host, everything else kept.
+     * The sidebar uses it to duplicate a whole group of profiles for a second machine.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    withHost (_profile: PartialProfile<P>, _info: ProfileHostInfo): PartialProfile<P>|null {
         return null
     }
 

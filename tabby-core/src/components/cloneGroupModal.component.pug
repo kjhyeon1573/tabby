@@ -1,0 +1,76 @@
+.modal-header
+    h5.modal-title(translate) Duplicate group for another host
+.modal-body
+    //- strings with {placeholders} go through the directive: in text Angular reads "{" as an ICU message
+    .text-muted.mb-3(
+        translate='Copies every profile in "{group}" with the connection settings below; everything else (tmux sessions, icons, colors, order) stays the same',
+        [translateParams]='{group: sourceGroupName}'
+    )
+    .form-group
+        label(translate) New group
+        input.form-control(
+            type='text',
+            #input,
+            [(ngModel)]='groupName',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+    .row
+        .col-8
+            .form-group
+                label(translate) Host
+                input.form-control(
+                    type='text',
+                    [(ngModel)]='host',
+                    placeholder='host.example.com',
+                    (keyup.enter)='ok()',
+                    (keyup.esc)='cancel()',
+                )
+        .col-4
+            .form-group
+                label(translate) Port
+                input.form-control(
+                    type='number',
+                    [(ngModel)]='port',
+                    placeholder='22',
+                    (keyup.enter)='ok()',
+                    (keyup.esc)='cancel()',
+                )
+    .form-group
+        label(translate) Username
+        input.form-control(
+            type='text',
+            [(ngModel)]='user',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+    .form-group
+        label(translate) Private key
+        input.form-control(
+            type='text',
+            [(ngModel)]='privateKey',
+            placeholder='~/.ssh/id_ed25519',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        .text-muted.small.mt-1(translate) Path of the key file; empty keeps the source profiles' keys (or the agent)
+    .form-group(*ngIf='namePrefix')
+        label(
+            translate='Replace "{prefix}" at the start of each name with',
+            [translateParams]='{prefix: namePrefix}'
+        )
+        input.form-control(
+            type='text',
+            [(ngModel)]='newNamePrefix',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        .text-muted.small.mt-1(*ngIf='preview.length') {{ preview.join(', ') }}
+            span(*ngIf='sourceNames.length > preview.length') , …
+.modal-footer
+    .me-auto.text-muted(
+        translate='Creates {count} profiles',
+        [translateParams]='{count: sourceNames.length}'
+    )
+    button.btn.btn-primary((click)='ok()', [disabled]='!valid', translate) Duplicate
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
