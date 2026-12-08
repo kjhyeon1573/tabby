@@ -8,6 +8,9 @@ export interface CloneGroupModalResult {
     /** Leading part of every source name that gets replaced */
     namePrefix: string
     newNamePrefix: string
+    /** Icon class / color for every copy; empty keeps each source profile's own */
+    icon: string
+    color: string
 }
 
 /** Longest leading string shared by all names (e.g. "laptop tmux: " for "laptop tmux: main", "laptop tmux: 0") */
@@ -38,6 +41,8 @@ export class CloneGroupModalComponent {
     @Input() privateKey = ''
     @Input() namePrefix = ''
     @Input() newNamePrefix = ''
+    @Input() icon = ''
+    @Input() color = ''
     @ViewChild('input') input: ElementRef
 
     constructor (
@@ -76,6 +81,8 @@ export class CloneGroupModalComponent {
             },
             namePrefix: this.namePrefix,
             newNamePrefix: this.newNamePrefix,
+            icon: this.icon.trim(),
+            color: this.color.trim(),
         }
         this.modalInstance.close(result)
     }

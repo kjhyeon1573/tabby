@@ -54,6 +54,31 @@
             (keyup.esc)='cancel()',
         )
         .text-muted.small.mt-1(translate) Path of the key file; empty keeps the source profiles' keys (or the agent)
+    .row
+        .col-8
+            .form-group
+                label(translate) Icon
+                .input-group
+                    span.input-group-text
+                        i.fa-fw([class]='icon || "fas fa-question"', [style.color]='color || null')
+                    input.form-control(
+                        type='text',
+                        [(ngModel)]='icon',
+                        placeholder='fas fa-server',
+                        (keyup.enter)='ok()',
+                        (keyup.esc)='cancel()',
+                    )
+                .text-muted.small.mt-1(translate) Font Awesome class, e.g. fas fa-server, fas fa-desktop, fas fa-laptop
+        .col-4
+            .form-group
+                label(translate) Color
+                input.form-control(
+                    type='text',
+                    [(ngModel)]='color',
+                    placeholder='#7dcfff',
+                    (keyup.enter)='ok()',
+                    (keyup.esc)='cancel()',
+                )
     .form-group(*ngIf='namePrefix')
         label(
             translate='Replace "{prefix}" at the start of each name with',

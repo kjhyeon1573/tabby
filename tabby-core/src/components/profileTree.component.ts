@@ -369,6 +369,8 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
         instance.privateKey = info.privateKeys?.[0] ?? ''
         instance.namePrefix = sources.length > 1 ? commonNamePrefix(sources.map(p => p.name)) : ''
         instance.newNamePrefix = instance.namePrefix
+        instance.icon = sources[0].icon ?? ''
+        instance.color = sources[0].color ?? ''
         const result: CloneGroupModalResult|null = await modal.result.catch(() => null)
         if (!result) {
             return
@@ -402,6 +404,12 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
             }
             taken.add(copy.name)
             copy.group = groupId
+            if (result.icon) {
+                copy.icon = result.icon
+            }
+            if (result.color) {
+                copy.color = result.color
+            }
             delete copy.isBuiltin
             delete copy.isTemplate
             await this.profilesService.newProfile(copy)
