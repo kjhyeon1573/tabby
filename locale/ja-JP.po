@@ -2731,3 +2731,6 @@ msgstr "鍵ファイルのパス。空なら元のプロファイルの鍵(ま�
 
 msgid "Replace \"{prefix}\" at the start of each name with"
 msgstr "名前の先頭の \"{prefix}\" を次に置き換える"
+
+msgid "Font Awesome class, e.g. fas fa-server, fas fa-desktop, fas fa-laptop"
+msgstr "Font Awesome のクラス。例: fas fa-server, fas fa-desktop, fas fa-laptop"
