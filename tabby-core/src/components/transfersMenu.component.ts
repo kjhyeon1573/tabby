@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, HostBinding } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
 import { ConfigService } from '../services/config.service'
-import { FileDownload, FileTransfer, PlatformService } from '../api/platform'
+import { DirectoryDownload, FileDownload, FileTransfer, PlatformService } from '../api/platform'
 
 /** @hidden */
 @Component({
@@ -30,10 +30,24 @@ export class TransfersMenuComponent {
         return Math.round(100 * transfer.getCompletedBytes() / transfer.getSize())
     }
 
+    /** Reveals the local file or folder in the file manager */
     showTransfer (transfer: FileTransfer): void {
-        const fp = transfer['filePath']
+        const fp = transfer.getPath()
         if (fp) {
             this.platform.showItemInFolder(fp)
+        }
+    }
+
+    /** A finished download can be opened with its default application */
+    canOpen (transfer: FileTransfer): boolean {
+        return transfer.isComplete() && !!transfer.getPath()
+            && (transfer instanceof FileDownload || transfer instanceof DirectoryDownload)
+    }
+
+    openTransfer (transfer: FileTransfer): void {
+        const fp = transfer.getPath()
+        if (fp) {
+            this.platform.openPath(fp)
         }
     }
 

@@ -8,6 +8,7 @@
         label.no-wrap([ngbTooltip]='transfer.getName()')
             | {{transfer.getName()}}
             span.ms-2.text-muted(*ngIf='transfer.getStatus()') ({{transfer.getStatus()}})
+        .path.no-wrap(*ngIf='transfer.getPath()', [ngbTooltip]='transfer.getPath()') {{transfer.getPath()}}
         ngb-progressbar([type]='transfer.isComplete() ? "success" : transfer.isCancelled() ? "danger" : "info"', [value]='getProgress(transfer)')
         .metadata
             .size {{transfer.getSize()|filesize}}
@@ -17,6 +18,18 @@
         *ngIf='!transfer.isComplete()',
         (click)='removeTransfer(transfer); $event.stopPropagation()'
     ) !{require('../icons/times.svg')}
+    button.btn.btn-link(
+        *ngIf='transfer.isComplete() && transfer.getPath()',
+        [ngbTooltip]='"Reveal in folder"|translate',
+        (click)='showTransfer(transfer); $event.stopPropagation()'
+    )
+        i.fas.fa-folder-open
+    button.btn.btn-link(
+        *ngIf='canOpen(transfer)',
+        [ngbTooltip]='"Open"|translate',
+        (click)='openTransfer(transfer); $event.stopPropagation()'
+    )
+        i.fas.fa-external-link-alt
     button.btn.btn-link(
         *ngIf='transfer.isComplete()',
         (click)='removeTransfer(transfer); $event.stopPropagation()'

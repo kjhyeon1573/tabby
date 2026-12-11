@@ -2734,3 +2734,9 @@ msgstr "名前の先頭の \"{prefix}\" を次に置き換える"
 
 msgid "Font Awesome class, e.g. fas fa-server, fas fa-desktop, fas fa-laptop"
 msgstr "Font Awesome のクラス。例: fas fa-server, fas fa-desktop, fas fa-laptop"
+
+msgid "Reveal in folder"
+msgstr "フォルダで表示"
+
+msgid "Open"
+msgstr "開く"
