@@ -193,6 +193,12 @@ ul.nav-tabs(ngbNav, #nav='ngbNav')
                     i.fas.fa-folder-open
                     span(translate) Add a private key
 
+            .form-line
+                .header
+                    .title(translate) SFTP only
+                    .description(translate) Do not open a shell; show the SFTP file browser instead. For servers that only allow SFTP (e.g. NAS accounts)
+                toggle([(ngModel)]='profile.options.sftpOnly')
+
     li(ngbNavItem)
         a(ngbNavLink, translate) Ports
         ng-template(ngbNavContent)

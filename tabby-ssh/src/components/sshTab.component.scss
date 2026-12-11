@@ -4,4 +4,9 @@ sftp-panel {
     width: 100%;
     bottom: 0;
     z-index: 5;
+
+    // SFTP-only profiles: the panel is the tab's content (the toolbar stays reachable above it)
+    &.sftp-only {
+        height: calc(100% - 40px);
+    }
 }

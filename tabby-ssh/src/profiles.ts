@@ -44,6 +44,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             httpProxyHost: null,
             httpProxyPort: null,
             reuseSession: true,
+            sftpOnly: false,
             input: { backspace: 'backspace' },
             cwd: null,
             rememberCwd: false,

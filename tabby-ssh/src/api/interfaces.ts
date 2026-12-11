@@ -39,6 +39,8 @@ export interface SSHProfileOptions extends LoginScriptsOptions {
     input: InputProcessingOptions,
     cwd: string | null
     rememberCwd: boolean
+    /** Connect without opening a shell, for servers that only allow SFTP; the tab shows the SFTP panel */
+    sftpOnly?: boolean
     term?: string
     /** tmux session on the remote host that the tab attaches to (created if missing); the sidebar shows its state */
     tmuxSession: string | null

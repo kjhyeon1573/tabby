@@ -39,6 +39,7 @@ terminal-toolbar([tab]='this')
 
 sftp-panel.bg-dark(
     @panelSlide,
+    [class.sftp-only]='sftpOnly',
     [@.disabled]='!config.store.accessibility.animations',
     [(path)]='sftpPath',
     *ngIf='sftpPanelVisible && sshSession',

@@ -10,6 +10,7 @@ import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
 import { SSHPortForwardingModalComponent } from './sshPortForwardingModal.component'
 import { SSHProfile } from '../api'
 import { SSHShellSession } from '../session/shell'
+import { SSHSFTPOnlySession } from '../session/sftpOnly'
 import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
 
 /** @hidden */
@@ -25,7 +26,7 @@ import { SSHMultiplexerService } from '../services/sshMultiplexer.service'
 export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile> {
     Platform = Platform
     sshSession: SSHSession|null = null
-    session: SSHShellSession|null = null
+    session: SSHShellSession|SSHSFTPOnlySession|null = null
     sftpPanelVisible = false
     sftpPath = '/'
     enableToolbar = true
@@ -163,6 +164,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     private async initializeSessionMaybeMultiplex (multiplex = true): Promise<void> {
         this.sshSession = await this.setupOneSession(this.injector, this.profile, multiplex)
+        if (this.profile.options.sftpOnly) {
+            await this.startSFTPOnlySession(this.sshSession)
+            return
+        }
         const session = new SSHShellSession(this.injector, this.sshSession, this.profile)
 
         this.setSession(session)
@@ -175,6 +180,39 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
         await session.start()
 
         this.session?.resize(this.size.columns, this.size.rows)
+    }
+
+    get sftpOnly (): boolean {
+        return !!this.profile.options.sftpOnly
+    }
+
+    /** Keeps the connection open without a shell and fills the tab with the SFTP panel */
+    private async startSFTPOnlySession (ssh: SSHSession): Promise<void> {
+        const session = new SSHSFTPOnlySession(this.injector, ssh, this.profile)
+        this.setSession(session)
+        await session.start()
+        this.write('\r\n' + colors.black.bgWhite(' SSH ') + ' SFTP-only connection: no shell is opened, use the SFTP panel\r\n')
+        this.sftpPath = this.profile.options.cwd ?? this.sftpPath
+        if (!await this.openSFTPPlus()) {
+            this.sftpPanelVisible = true
+        }
+    }
+
+    /**
+     * Opens the SFTP+ plugin's dual-pane file manager when that plugin is installed: it adds its
+     * own button to the terminal toolbar (shortly after the tab appears) and works on this tab's
+     * sshSession, so clicking that button is all it takes. Returns false without the plugin.
+     */
+    private async openSFTPPlus (): Promise<boolean> {
+        for (let i = 0; i < 20; i++) {
+            const button = (this.element.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[data-tabby-sftp-plus-button="1"]')
+            if (button && !button.disabled) {
+                button.click()
+                return true
+            }
+            await new Promise(resolve => setTimeout(resolve, 150))
+        }
+        return false
     }
 
     async initializeSession (): Promise<void> {
@@ -237,6 +275,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     async openSFTP (): Promise<void> {
         this.sftpPath = await this.session?.getWorkingDirectory() ?? this.sftpPath
+        if (this.sftpOnly) {
+            this.sftpPanelVisible = true
+            return
+        }
         setTimeout(() => {
             this.sftpPanelVisible = true
         }, 100)
@@ -244,7 +286,10 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     @HostListener('click')
     onClick (): void {
-        this.sftpPanelVisible = false
+        // in SFTP-only mode the panel is the tab's content; only its close button hides it
+        if (!this.sftpOnly) {
+            this.sftpPanelVisible = false
+        }
     }
 
     protected isSessionExplicitlyTerminated (): boolean {
