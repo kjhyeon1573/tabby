@@ -35,6 +35,12 @@
             margin: 0;
             max-width: 100%;
         }
+
+        .path {
+            font-size: 10px;
+            opacity: .5;
+            max-width: 100%;
+        }
     }
 
     .metadata {
@@ -59,4 +65,8 @@ button {
 
 svg {
     height: 14px;
+}
+
+button i {
+    font-size: 13px;
 }

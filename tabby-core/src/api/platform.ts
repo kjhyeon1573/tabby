@@ -37,6 +37,11 @@ export abstract class FileTransfer {
         return this.status
     }
 
+    /** Local path of the file or directory being transferred, when the platform has one */
+    getPath (): string|null {
+        return null
+    }
+
     getTotalSize (): number {
         return this.totalSize
     }

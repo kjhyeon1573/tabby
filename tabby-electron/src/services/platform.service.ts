@@ -440,6 +440,10 @@ class ElectronFileUpload extends FileUpload {
         this.file = await fs.open(this.filePath, 'r')
     }
 
+    getPath (): string {
+        return this.filePath
+    }
+
     getName (): string {
         return path.basename(this.filePath)
     }
@@ -486,6 +490,10 @@ class ElectronFileDownload extends FileDownload {
         this.file = await fs.open(this.filePath, 'w', this.mode)
     }
 
+    getPath (): string {
+        return this.filePath
+    }
+
     getName (): string {
         return path.basename(this.filePath)
     }
@@ -529,6 +537,10 @@ class ElectronDirectoryDownload extends DirectoryDownload {
 
     async open (): Promise<void> {
         await fs.mkdir(this.basePath, { recursive: true })
+    }
+
+    getPath (): string {
+        return this.basePath
     }
 
     getName (): string {
