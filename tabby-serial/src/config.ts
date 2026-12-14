@@ -25,6 +25,12 @@ export class SerialConfigProvider extends ConfigProvider {
              * exit when the port goes away, which ends the session.
              */
             tmuxCommand: '',
+            /**
+             * Newline handling for what serial ports send, used when the profile does not set its own
+             * "Output newlines". 'implicit_cr' starts a new line on a bare LF, which boards that print
+             * plain \n need; CR-only redraws (progress lines) are left alone.
+             */
+            outputNewlines: 'implicit_cr',
         },
     }
 

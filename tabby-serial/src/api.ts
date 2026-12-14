@@ -77,7 +77,10 @@ export class SerialSession extends BaseSession {
         this.zone = injector.get(NgZone)
         this.notifications = injector.get(NotificationsService)
 
-        this.streamProcessor = new TerminalStreamProcessor(profile.options)
+        this.streamProcessor = new TerminalStreamProcessor({
+            ...profile.options,
+            outputNewlines: profile.options.outputNewlines ?? this.config.store.serial?.outputNewlines ?? null,
+        })
         this.middleware.push(this.streamProcessor)
 
         if (this.profile.options.slowSend) {

@@ -36,6 +36,15 @@ h3(translate) Serial
 
 .form-line
     .header
+        .title(translate) New line on LF
+        .description(translate) Start a new line when a port sends a bare LF (\n), as most boards do. Profiles with their own output newline setting keep it.
+    toggle(
+        [ngModel]='config.store.serial.outputNewlines === "implicit_cr"',
+        (ngModelChange)='config.store.serial.outputNewlines = $event ? "implicit_cr" : null; config.save()',
+    )
+
+.form-line
+    .header
         .title(translate) Show the input bar
         .description(translate) Send line, line ending and baud rate under serial terminals
     toggle(
