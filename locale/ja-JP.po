@@ -2740,3 +2740,21 @@ msgstr "フォルダで表示"
 
 msgid "Open"
 msgstr "開く"
+
+msgid "Save session logs"
+msgstr "セッションログを保存"
+
+msgid "Everything a serial session receives is written to a file named date-time-port.log"
+msgstr "シリアルセッションが受信した内容を 日付-時刻-ポート.log に保存します"
+
+msgid "Log folder"
+msgstr "ログフォルダ"
+
+msgid "A leading ~ is your home folder. The folder is created when the first log is written."
+msgstr "~ で始まるとホームフォルダです。フォルダは最初のログ書き込み時に作成されます。"
+
+msgid "Show the input bar"
+msgstr "入力バーを表示"
+
+msgid "Send line, line ending and baud rate under serial terminals"
+msgstr "シリアルターミナルの下に送信行・改行・ボーレートを表示します"
