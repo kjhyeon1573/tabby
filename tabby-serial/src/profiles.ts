@@ -6,7 +6,7 @@ import { execFile } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { Observable, Subject } from 'rxjs'
-import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, ConfigService, Profile, ProfileStatus, ProfilesService, BaseTabComponent } from 'tabby-core'
+import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, ConfigService, Profile, ProfileStatus, ProfilesService, BaseTabComponent, NotificationsService } from 'tabby-core'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
@@ -57,6 +57,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         private translate: TranslateService,
         private config: ConfigService,
         private injector: Injector,
+        private notifications: NotificationsService,
     ) {
         super()
         if (this.hostApp.platform !== Platform.Web) {
@@ -185,8 +186,29 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         if (profile.options.tmuxSession && this.config.store.serial?.tmuxCommand) {
             return this.getTmuxTabParameters(profile) as any
         }
-        if (!profile.options.baudrate) {
+        // No device set: ask. The web build picks its own port when the session starts.
+        const askForPort = !profile.options.port && this.hostApp.platform !== Platform.Web
+        if (askForPort || !profile.options.baudrate) {
             profile = deepClone({ ...profile })
+        }
+
+        if (askForPort) {
+            const ports = await this.serial.listPorts()
+            if (!ports.length) {
+                this.notifications.error(this.translate.instant('No serial ports found'))
+                throw new Error('No serial ports found')
+            }
+            profile.options.port = ports.length === 1 ? ports[0].name : await this.selector.show(
+                this.translate.instant('Select a serial port'),
+                ports.map(p => ({
+                    name: p.name,
+                    description: p.description,
+                    result: p.name,
+                })),
+            )
+        }
+
+        if (!profile.options.baudrate) {
             profile.options.baudrate = await this.selector.show(
                 this.translate.instant('Baud rate'),
                 this.serial.getBaudRates().map(x => ({
