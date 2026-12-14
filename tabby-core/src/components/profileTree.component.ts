@@ -98,6 +98,8 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
     async ngOnInit (): Promise<void> {
         await this.loadTreeItems()
         this.subscribeUntilDestroyed(this.config.changed$, () => this.loadTreeItems())
+        // e.g. a serial port appeared or went away
+        this.subscribeUntilDestroyed(this.profilesService.builtinProfilesChanged$, () => this.loadTreeItems())
         // tmux creates/destroys its session slightly after the tab appears/disappears, so re-check a few times
         this.subscribeUntilDestroyed(this.app.tabsChanged$, () => {
             for (const delay of [0, 500, 1500]) {

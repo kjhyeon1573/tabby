@@ -2,11 +2,12 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
 import { Injectable } from '@angular/core'
+import { Observable, Subject } from 'rxjs'
 import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
-import { BAUD_RATES, SerialProfile } from './api'
+import { BAUD_RATES, FTDI_GROUP_NAME, FTDI_VENDOR_ID, SerialPortInfo, SerialProfile } from './api'
 
 @Injectable({ providedIn: 'root' })
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
@@ -35,6 +36,14 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         clearServiceMessagesOnConnect: false,
     }
 
+    /** Ports are looked at this often so plugged-in boards show up in the sidebar */
+    private static readonly PORT_POLL_MS = 2000
+
+    private portsChanged = new Subject<void>()
+    private lastPortKey: string|null = null
+
+    builtinProfilesChanged$: Observable<void> = this.portsChanged
+
     constructor (
         private selector: SelectorService,
         private serial: SerialService,
@@ -42,6 +51,22 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         private translate: TranslateService,
     ) {
         super()
+        if (this.hostApp.platform !== Platform.Web) {
+            setInterval(() => this.pollPorts(), SerialProfilesService.PORT_POLL_MS)
+        }
+    }
+
+    /** Announces new built-in profiles when a port appears or goes away */
+    private async pollPorts (): Promise<void> {
+        const key = (await this.serial.listPorts()).map(p => p.name).sort().join('\n')
+        if (this.lastPortKey !== null && key !== this.lastPortKey) {
+            this.portsChanged.next()
+        }
+        this.lastPortKey = key
+    }
+
+    private static isFTDI (port: SerialPortInfo): boolean {
+        return port.vendorId === FTDI_VENDOR_ID
     }
 
     async getBuiltinProfiles (): Promise<SerialProfile[]> {
@@ -66,7 +91,18 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 isBuiltin: true,
                 isTemplate: true,
             } as SerialProfile,
-            ...(await this.serial.listPorts()).map(p => ({
+            ...(await this.serial.listPorts()).map(p => SerialProfilesService.isFTDI(p) ? {
+                // FTDI boards get their own group, named after the chip's serial number
+                id: `serial:port-${slugify(p.name).replace('.', '-')}`,
+                type: 'serial',
+                name: `FTDI ${p.serialNumber ?? p.name.replace(/^.*\//, '')}`,
+                group: FTDI_GROUP_NAME,
+                icon: 'fas fa-microchip',
+                isBuiltin: true,
+                options: {
+                    port: p.name,
+                },
+            } as SerialProfile : {
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
                 name: p.description ?
@@ -77,7 +113,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 options: {
                     port: p.name,
                 },
-            } as SerialProfile)),
+            } as SerialProfile),
         ]
     }
 

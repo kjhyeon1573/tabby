@@ -1,4 +1,5 @@
 import { Injectable, Inject } from '@angular/core'
+import { Observable, merge } from 'rxjs'
 import { TranslateService } from '@ngx-translate/core'
 import { NewTabParameters } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
@@ -46,6 +47,11 @@ export class ProfilesService {
 
     getProviders (): ProfileProvider<Profile>[] {
         return [...this.profileProviders]
+    }
+
+    /** Emits when any provider's built-in profiles changed (see ProfileProvider.builtinProfilesChanged$) */
+    get builtinProfilesChanged$ (): Observable<void> {
+        return merge(...this.profileProviders.map(x => x.builtinProfilesChanged$).filter((x): x is Observable<void> => !!x))
     }
 
     providerForProfile <T extends Profile> (profile: PartialProfile<T>): ProfileProvider<T>|null {

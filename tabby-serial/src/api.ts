@@ -31,7 +31,18 @@ export const BAUD_RATES = [
 export interface SerialPortInfo {
     name: string
     description?: string
+    manufacturer?: string
+    serialNumber?: string
+    /** USB vendor id, lower-case hex ("0403" for FTDI) */
+    vendorId?: string
+    productId?: string
 }
+
+/** USB vendor id of FTDI chips */
+export const FTDI_VENDOR_ID = '0403'
+
+/** Built-in group the sidebar shows connected FTDI ports in */
+export const FTDI_GROUP_NAME = 'FTDI-Serial'
 
 class SlowFeedMiddleware extends SessionMiddleware {
     feedFromTerminal (data: Buffer): void {

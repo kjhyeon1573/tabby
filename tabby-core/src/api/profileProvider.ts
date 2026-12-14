@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-type-alias */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-empty-function */
+import { Observable } from 'rxjs'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { NewTabParameters } from '../services/tabs.service'
 import { FullyDefined } from '../services/config.service'
@@ -92,6 +93,12 @@ export abstract class ProfileProvider<P extends Profile> {
     name: string
     settingsComponent?: new (...args: any[]) => ProfileSettingsComponent<P, ProfileProvider<P>>
     configDefaults: Pick<Profile, 'options'>
+
+    /**
+     * Emits when the built-in profiles changed without a config change (e.g. a serial port was
+     * plugged in), so lists such as the profile sidebar load them again
+     */
+    builtinProfilesChanged$?: Observable<void>
 
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>
 
