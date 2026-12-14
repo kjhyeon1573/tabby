@@ -5,6 +5,7 @@ import { NewTabParameters } from './tabs.service'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { QuickConnectProfileProvider, PartialProfile, PartialProfileGroup, Profile, ProfileGroup, ProfileProvider } from '../api/profileProvider'
 import { SelectorOption } from '../api/selector'
+import { PlatformService } from '../api/platform'
 import { AppService } from './app.service'
 import { configMerge, ConfigProxy, ConfigService, FullyDefined } from './config.service'
 import { NotificationsService } from './notifications.service'
@@ -12,6 +13,7 @@ import { SelectorService } from './selector.service'
 import deepClone from 'clone-deep'
 import { v4 as uuidv4 } from 'uuid'
 import slugify from 'slugify'
+import { distributeProfilesByGroup } from './profiles.util'
 
 @Injectable({ providedIn: 'root' })
 export class ProfilesService {
@@ -38,6 +40,7 @@ export class ProfilesService {
         private notifications: NotificationsService,
         private selector: SelectorService,
         private translate: TranslateService,
+        private platform: PlatformService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
     ) { }
 
@@ -105,7 +108,16 @@ export class ProfilesService {
             ]
         }
 
-        const sortKey = p => `${this.resolveProfileGroupName(p.group ?? '')} / ${p.name}`
+        // Resolve each profile's group name once, not on every comparison
+        const keys = new WeakMap<object, string>()
+        const sortKey = (p: PartialProfile<Profile>): string => {
+            let key = keys.get(p)
+            if (key === undefined) {
+                key = `${this.resolveProfileGroupName(p.group ?? '')} / ${p.name}`
+                keys.set(p, key)
+            }
+            return key
+        }
         // numeric: true keeps e.g. 'tmux: 2' before 'tmux: 10'
         list.sort((a, b) => sortKey(a).localeCompare(sortKey(b), undefined, { numeric: true, sensitivity: 'base' }))
         // lower profile.weight floats a profile to the top of its group (default 0)
@@ -231,6 +243,34 @@ export class ProfilesService {
     * Methods used to interact with Profile Selector
     */
 
+    /**
+     * Opens several profiles one after another, asking first.
+     * Built-in profiles are skipped.
+     */
+    async launchProfiles (profiles: PartialProfile<Profile>[]): Promise<void> {
+        profiles = profiles.filter(x => !x.isBuiltin)
+        if (profiles.length > 1) {
+            const result = await this.platform.showMessageBox({
+                type: 'warning',
+                message: this.translate.instant('Open {count} profiles?', { count: profiles.length }),
+                buttons: [this.translate.instant('Open'), this.translate.instant('Cancel')],
+                defaultId: 0,
+                cancelId: 1,
+            })
+            if (result.response !== 0) {
+                return
+            }
+        }
+        for (const profile of profiles) {
+            try {
+                await this.launchProfile(profile)
+            } catch (error) {
+                // e.g. a dismissed prompt - carry on with the rest
+                console.error('Could not open profile', profile.name, error)
+            }
+        }
+    }
+
     selectorOptionForProfile <P extends Profile, T> (profile: PartialProfile<P>): SelectorOption<T> {
         const fullProfile = this.getConfigProxyForProfile(profile)
         const provider = this.providerForProfile(fullProfile)
@@ -326,6 +366,33 @@ export class ProfilesService {
                     weight: p.isBuiltin ? 2 : 1,
                     callback: () => resolve(p),
                 }))]
+
+                // One "open all" entry per group, covering its subgroups
+                const isInGroup = (id: string|undefined, groupId: string) => {
+                    for (let depth = 0; id && depth <= 30; depth++) {
+                        if (id === groupId) {
+                            return true
+                        }
+                        id = this.resolveProfileGroup(id)?.parentGroupId
+                    }
+                    return false
+                }
+                for (const group of this.getSyncProfileGroups()) {
+                    const members = profiles.filter(p => !p.isBuiltin && isInGroup(p.group, group.id))
+                    if (members.length > 1) {
+                        options.push({
+                            name: this.translate.instant('Open all in group'),
+                            description: this.translate.instant('{count} profiles', { count: members.length }),
+                            group: this.resolveProfileGroupPath(group.id).join(' 🡒 '),
+                            icon: 'fas fa-layer-group',
+                            weight: 1,
+                            callback: () => {
+                                resolve(null)
+                                this.launchProfiles(members)
+                            },
+                        })
+                    }
+                }
 
                 try {
                     const { SettingsTabComponent } = window['nodeRequire']('tabby-settings')
@@ -447,16 +514,13 @@ export class ProfilesService {
         }
 
         let groups: PartialProfileGroup<ProfileGroup>[] = this.getSyncProfileGroups()
-        groups = groups.map(x => {
-            x.editable = true
-
-            if (options?.includeProfiles) {
-                x.profiles = profiles.filter(p => p.group === x.id)
-                profiles = profiles.filter(p => p.group !== x.id)
-            }
-
-            return x
-        })
+        for (const group of groups) {
+            group.editable = true
+        }
+        if (options?.includeProfiles) {
+            // What's left goes into the Built-in/Ungrouped groups below
+            profiles = distributeProfilesByGroup(profiles, groups)
+        }
 
         if (options?.includeNonUserGroup) {
             const builtInGroups: PartialProfileGroup<ProfileGroup>[] = []
