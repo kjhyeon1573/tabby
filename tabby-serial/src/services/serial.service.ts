@@ -34,13 +34,39 @@ export class SerialService {
 
     async listPorts (): Promise<SerialPortInfo[]> {
         try {
-            return (await this.detectBinding().list()).map(x => ({
+            const ports: SerialPortInfo[] = (await this.detectBinding().list()).map(x => ({
                 name: x.path,
                 description: `${x.manufacturer ?? ''} ${x.serialNumber ?? ''}`.trim() || undefined,
+                manufacturer: x.manufacturer,
+                serialNumber: x.serialNumber,
+                vendorId: x.vendorId?.toLowerCase(),
+                productId: x.productId?.toLowerCase(),
             }))
+            return SerialService.dropDuplicateNodes(ports)
         } catch (err) {
             console.error('Failed to list serial ports', err)
             return []
         }
+    }
+
+    /**
+     * On macOS a USB serial chip can show up twice when both its vendor driver and Apple's driver
+     * attach (FTDI: /dev/tty.usbserial-<serial> and /dev/tty.usbserial-<n>). Of ports that share a
+     * vendor, product and serial number, keep the one named after the serial number.
+     */
+    static dropDuplicateNodes (ports: SerialPortInfo[]): SerialPortInfo[] {
+        const key = (p: SerialPortInfo) => p.vendorId && p.serialNumber ? `${p.vendorId}:${p.productId}:${p.serialNumber}` : null
+        return ports.filter(p => {
+            const k = key(p)
+            if (!k) {
+                return true
+            }
+            const twins = ports.filter(x => key(x) === k)
+            if (twins.length < 2) {
+                return true
+            }
+            const named = twins.find(x => x.name.includes(p.serialNumber!)) ?? twins[0]
+            return named === p
+        })
     }
 }
