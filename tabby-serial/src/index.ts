@@ -5,14 +5,17 @@ import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
 import { ToastrModule } from 'ngx-toastr'
 import TabbyCoreModule, { ConfigProvider, TabRecoveryProvider, HotkeyProvider, ProfileProvider } from 'tabby-core'
 import TabbyTerminalModule from 'tabby-terminal'
+import { SettingsTabProvider } from 'tabby-settings'
 
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
+import { SerialSettingsTabComponent } from './components/serialSettingsTab.component'
 
 import { SerialConfigProvider } from './config'
 import { RecoveryProvider } from './recoveryProvider'
 import { SerialHotkeyProvider } from './hotkeys'
 import { SerialProfilesService } from './profiles'
+import { SerialSettingsTabProvider } from './settings'
 
 /** @hidden */
 @NgModule({
@@ -29,10 +32,12 @@ import { SerialProfilesService } from './profiles'
         { provide: ProfileProvider, useClass: SerialProfilesService, multi: true },
         { provide: TabRecoveryProvider, useClass: RecoveryProvider, multi: true },
         { provide: HotkeyProvider, useClass: SerialHotkeyProvider, multi: true },
+        { provide: SettingsTabProvider, useClass: SerialSettingsTabProvider, multi: true },
     ],
     declarations: [
         SerialProfileSettingsComponent,
         SerialTabComponent,
+        SerialSettingsTabComponent,
     ],
 })
 export default class SerialModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class

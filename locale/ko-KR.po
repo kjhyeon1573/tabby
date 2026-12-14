@@ -2740,3 +2740,21 @@ msgstr "폴더에서 보기"
 
 msgid "Open"
 msgstr "열기"
+
+msgid "Save session logs"
+msgstr "세션 로그 저장"
+
+msgid "Everything a serial session receives is written to a file named date-time-port.log"
+msgstr "시리얼 세션이 받은 내용을 날짜-시각-포트.log 파일로 저장합니다"
+
+msgid "Log folder"
+msgstr "로그 폴더"
+
+msgid "A leading ~ is your home folder. The folder is created when the first log is written."
+msgstr "~ 로 시작하면 홈 폴더입니다. 폴더는 첫 로그를 쓸 때 만들어집니다."
+
+msgid "Show the input bar"
+msgstr "입력 바 표시"
+
+msgid "Send line, line ending and baud rate under serial terminals"
+msgstr "시리얼 터미널 아래에 전송 줄, 줄바꿈, 보율을 표시합니다"

@@ -1,0 +1,33 @@
+h3(translate) Serial
+
+.form-line(*ngIf='hostApp.platform !== Platform.Web')
+    .header
+        .title(translate) Save session logs
+        .description(translate) Everything a serial session receives is written to a file named date-time-port.log
+    toggle(
+        [(ngModel)]='config.store.serial.logToFile',
+        (ngModelChange)='config.save()',
+    )
+
+.form-line(*ngIf='hostApp.platform !== Platform.Web && config.store.serial.logToFile')
+    .header
+        .title(translate) Log folder
+        .description(translate) A leading ~ is your home folder. The folder is created when the first log is written.
+    .input-group
+        input.form-control(
+            type='text',
+            placeholder='~/Workspace/Serial/Log',
+            [(ngModel)]='config.store.serial.logDirectory',
+            (ngModelChange)='config.save()',
+        )
+        button.btn.btn-secondary((click)='pickLogDirectory()')
+            i.fas.fa-folder-open
+
+.form-line
+    .header
+        .title(translate) Show the input bar
+        .description(translate) Send line, line ending and baud rate under serial terminals
+    toggle(
+        [(ngModel)]='config.store.serial.inputBar',
+        (ngModelChange)='config.save()',
+    )

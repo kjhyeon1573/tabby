@@ -1,10 +1,11 @@
 import stripAnsi from 'strip-ansi'
 import { SerialPortStream } from '@serialport/stream'
-import { LogService, NotificationsService } from 'tabby-core'
+import { ConfigService, HostAppService, LogService, NotificationsService, Platform } from 'tabby-core'
 import { Subject, Observable } from 'rxjs'
 import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
+import { SerialSessionLog } from './sessionLog'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
     options: SerialProfileOptions
@@ -61,10 +62,15 @@ export class SerialSession extends BaseSession {
     private zone: NgZone
     private notifications: NotificationsService
     private serialService: SerialService
+    private config: ConfigService
+    private hostApp: HostAppService
+    private sessionLog: SerialSessionLog|null = null
 
     constructor (injector: Injector, public profile: SerialProfile) {
         super(injector.get(LogService).create(`serial-${profile.options.port}`))
         this.serialService = injector.get(SerialService)
+        this.config = injector.get(ConfigService)
+        this.hostApp = injector.get(HostAppService)
 
         this.zone = injector.get(NgZone)
         this.notifications = injector.get(NotificationsService)
@@ -132,8 +138,14 @@ export class SerialSession extends BaseSession {
         this.open = true
         setTimeout(() => this.streamProcessor.start())
 
+        await this.openSessionLog()
+
         serial.on('readable', () => {
-            this.emitOutput(serial.read())
+            const data: Buffer|null = serial.read()
+            if (data) {
+                this.sessionLog?.write(data)
+                this.emitOutput(data)
+            }
         })
 
         serial.on('end', () => {
@@ -150,7 +162,23 @@ export class SerialSession extends BaseSession {
         this.serial?.write(data)
     }
 
+    /** Starts the per-session log file when Settings > Serial asks for one */
+    private async openSessionLog (): Promise<void> {
+        const cfg = this.config.store.serial
+        if (!cfg?.logToFile || !cfg.logDirectory || this.hostApp.platform === Platform.Web) {
+            return
+        }
+        try {
+            this.sessionLog = await SerialSessionLog.open(cfg.logDirectory, this.profile.options.port)
+            this.emitServiceMessage(`Logging to ${this.sessionLog.filePath}`)
+        } catch (e) {
+            this.notifications.error(`Could not start the serial log: ${e.message}`)
+        }
+    }
+
     async destroy (): Promise<void> {
+        this.sessionLog?.close()
+        this.sessionLog = null
         this.serviceMessage.complete()
         await super.destroy()
     }

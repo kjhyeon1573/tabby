@@ -14,6 +14,10 @@ export class SerialConfigProvider extends ConfigProvider {
             inputBar: true,
             /** Baud rates added by the user on top of the presets */
             customBaudRates: [],
+            /** Write what each serial session receives to <logDirectory>/<yyyymmdd>-<hhmmss>-<port>.log */
+            logToFile: true,
+            /** Where serial session logs go; a leading ~ is the home directory */
+            logDirectory: '~/Workspace/Serial/Log',
         },
     }
 
