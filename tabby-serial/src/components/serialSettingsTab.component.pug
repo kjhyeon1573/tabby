@@ -23,6 +23,17 @@ h3(translate) Serial
         button.btn.btn-secondary((click)='pickLogDirectory()')
             i.fas.fa-folder-open
 
+.form-line(*ngIf='hostApp.platform !== Platform.Web')
+    .header
+        .title(translate) Run FTDI ports in tmux
+        .description(translate) Shell command started in a tmux session (ftdi-serial number) when an FTDI profile is opened; port, baud and logFile in braces are filled in. Leave empty to use the built-in serial terminal.
+    input.form-control(
+        type='text',
+        placeholder='airoha term {port} -b {baud} --log {logFile}',
+        [(ngModel)]='config.store.serial.tmuxCommand',
+        (ngModelChange)='config.save()',
+    )
+
 .form-line
     .header
         .title(translate) Show the input bar

@@ -18,6 +18,13 @@ export class SerialConfigProvider extends ConfigProvider {
             logToFile: true,
             /** Where serial session logs go; a leading ~ is the home directory */
             logDirectory: '~/Workspace/Serial/Log',
+            /**
+             * When set, connected FTDI ports run inside a tmux session (ftdi-<serial number>) with
+             * this shell command instead of Tabby's own serial terminal; {port}, {baud} and {logFile}
+             * are filled in (shell-quoted, {logFile} empty while logging is off). The command should
+             * exit when the port goes away, which ends the session.
+             */
+            tmuxCommand: '',
         },
     }
 

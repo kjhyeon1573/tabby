@@ -2758,3 +2758,9 @@ msgstr "입력 바 표시"
 
 msgid "Send line, line ending and baud rate under serial terminals"
 msgstr "시리얼 터미널 아래에 전송 줄, 줄바꿈, 보율을 표시합니다"
+
+msgid "Run FTDI ports in tmux"
+msgstr "FTDI 포트를 tmux로 실행"
+
+msgid "Shell command started in a tmux session (ftdi-serial number) when an FTDI profile is opened; port, baud and logFile in braces are filled in. Leave empty to use the built-in serial terminal."
+msgstr "FTDI 프로필을 열면 tmux 세션(ftdi-시리얼번호)에서 이 명령을 실행합니다. 중괄호로 감싼 port, baud, logFile은 자동으로 채워집니다. 비워 두면 내장 시리얼 터미널을 씁니다."
