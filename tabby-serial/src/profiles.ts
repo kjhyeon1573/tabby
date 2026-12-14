@@ -11,7 +11,7 @@ import { SerialProfileSettingsComponent } from './components/serialProfileSettin
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
 import { expandHome, serialLogFileName } from './sessionLog'
-import { BAUD_RATES, FTDI_GROUP_NAME, FTDI_VENDOR_ID, SerialPortInfo, SerialProfile } from './api'
+import { FTDI_GROUP_NAME, FTDI_VENDOR_ID, SerialPortInfo, SerialProfile } from './api'
 
 @Injectable({ providedIn: 'root' })
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
@@ -181,6 +181,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     }
 
     async getNewTabParameters (profile: SerialProfile): Promise<NewTabParameters<SerialTabComponent>> {
+        console.info('[serial] new tab for', profile.id, 'tmuxSession =', profile.options.tmuxSession ?? '(none)')
         if (profile.options.tmuxSession && this.config.store.serial?.tmuxCommand) {
             return this.getTmuxTabParameters(profile) as any
         }
@@ -188,7 +189,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             profile = deepClone({ ...profile })
             profile.options.baudrate = await this.selector.show(
                 this.translate.instant('Baud rate'),
-                BAUD_RATES.map(x => ({
+                this.serial.getBaudRates().map(x => ({
                     name: x.toString(), result: x, weight: x,
                 })),
             )
