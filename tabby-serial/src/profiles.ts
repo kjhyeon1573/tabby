@@ -1,12 +1,16 @@
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
-import { Injectable } from '@angular/core'
+import { Injectable, Injector } from '@angular/core'
+import { execFile } from 'child_process'
+import * as fs from 'fs'
+import * as path from 'path'
 import { Observable, Subject } from 'rxjs'
-import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider } from 'tabby-core'
+import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, ConfigService, Profile, ProfileStatus, ProfilesService, BaseTabComponent } from 'tabby-core'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
+import { expandHome, serialLogFileName } from './sessionLog'
 import { BAUD_RATES, FTDI_GROUP_NAME, FTDI_VENDOR_ID, SerialPortInfo, SerialProfile } from './api'
 
 @Injectable({ providedIn: 'root' })
@@ -41,6 +45,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
 
     private portsChanged = new Subject<void>()
     private lastPortKey: string|null = null
+    /** tmux session name -> port, for FTDI ports seen on the last poll */
+    private tmuxPorts = new Map<string, string>()
 
     builtinProfilesChanged$: Observable<void> = this.portsChanged
 
@@ -49,6 +55,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         private serial: SerialService,
         private hostApp: HostAppService,
         private translate: TranslateService,
+        private config: ConfigService,
+        private injector: Injector,
     ) {
         super()
         if (this.hostApp.platform !== Platform.Web) {
@@ -58,11 +66,65 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
 
     /** Announces new built-in profiles when a port appears or goes away */
     private async pollPorts (): Promise<void> {
-        const key = (await this.serial.listPorts()).map(p => p.name).sort().join('\n')
+        const ports = await this.serial.listPorts()
+        const key = ports.map(p => p.name).sort().join('\n')
         if (this.lastPortKey !== null && key !== this.lastPortKey) {
             this.portsChanged.next()
         }
         this.lastPortKey = key
+
+        // an unplugged board's tmux session goes too (its terminal normally exits by itself)
+        const present = new Map(ports.filter(p => SerialProfilesService.isFTDI(p)).map(p => [SerialProfilesService.tmuxSessionFor(p), p.name]))
+        for (const [session] of this.tmuxPorts) {
+            if (!present.has(session)) {
+                execFile(this.tmuxBinary(), ['kill-session', '-t', `=${session}`], () => null)
+            }
+        }
+        this.tmuxPorts = present
+    }
+
+    /** tmux session an FTDI port runs in: ftdi-<chip serial number> */
+    private static tmuxSessionFor (port: SerialPortInfo): string {
+        return `ftdi-${(port.serialNumber ?? port.name.replace(/^.*\//, '')).replace(/[^A-Za-z0-9_-]+/g, '_')}`
+    }
+
+    private tmuxBinary (): string {
+        return ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux', '/usr/bin/tmux'].find(x => fs.existsSync(x)) ?? 'tmux'
+    }
+
+    private static shellQuote (s: string): string {
+        return `'${s.replace(/'/g, '\'\\\'\'')}'`
+    }
+
+    /** The local tmux profile an FTDI profile runs as; `command` starts the session when it is not running */
+    private tmuxProfileFor (profile: PartialProfile<SerialProfile>, command?: string): PartialProfile<Profile> {
+        const session = profile.options!.tmuxSession!
+        return {
+            id: profile.id,
+            type: 'local',
+            name: profile.name,
+            icon: profile.icon,
+            options: {
+                command: this.tmuxBinary(),
+                args: ['new-session', '-A', '-s', session, ...command ? [command] : []],
+            },
+        } as PartialProfile<Profile>
+    }
+
+    private get profiles (): ProfilesService {
+        return this.injector.get(ProfilesService)
+    }
+
+    private localProvider () {
+        return this.profiles.getProviders().find(x => x.id === 'local') ?? null
+    }
+
+    /** FTDI profiles in tmux report their session like local tmux profiles, so the sidebar keeps them as stateful rows */
+    async getProfileStatus (profile: PartialProfile<SerialProfile>): Promise<ProfileStatus|null> {
+        if (!profile.options?.tmuxSession) {
+            return null
+        }
+        return this.localProvider()?.getProfileStatus(this.tmuxProfileFor(profile)) ?? null
     }
 
     private static isFTDI (port: SerialPortInfo): boolean {
@@ -101,6 +163,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 isBuiltin: true,
                 options: {
                     port: p.name,
+                    ...this.config.store.serial?.tmuxCommand ? { tmuxSession: SerialProfilesService.tmuxSessionFor(p) } : {},
                 },
             } as SerialProfile : {
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
@@ -118,6 +181,9 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     }
 
     async getNewTabParameters (profile: SerialProfile): Promise<NewTabParameters<SerialTabComponent>> {
+        if (profile.options.tmuxSession && this.config.store.serial?.tmuxCommand) {
+            return this.getTmuxTabParameters(profile) as any
+        }
         if (!profile.options.baudrate) {
             profile = deepClone({ ...profile })
             profile.options.baudrate = await this.selector.show(
@@ -131,6 +197,25 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             type: SerialTabComponent,
             inputs: { profile },
         }
+    }
+
+    /** Attaches to the port's tmux session, starting it (after asking for the baud rate) when it is not running */
+    private async getTmuxTabParameters (profile: SerialProfile): Promise<NewTabParameters<BaseTabComponent>> {
+        const running = (await this.getProfileStatus(profile))?.active ?? false
+        let command: string|undefined = undefined
+        if (!running) {
+            const baud = profile.options.baudrate ?? await this.selector.show(
+                this.translate.instant('Baud rate'),
+                this.serial.getBaudRates().map(x => ({ name: x.toString(), result: x, weight: x })),
+            )
+            const cfg = this.config.store.serial
+            const logFile = cfg.logToFile && cfg.logDirectory ? path.join(expandHome(cfg.logDirectory), serialLogFileName(profile.options.port)) : ''
+            const fill: Record<string, string> = { port: profile.options.port, baud: baud.toString(), logFile }
+            command = (cfg.tmuxCommand as string).replace(/\{(port|baud|logFile)\}/g, (_match, k: string) => SerialProfilesService.shellQuote(fill[k]))
+        }
+        const local = this.profiles.getConfigProxyForProfile(this.tmuxProfileFor(profile, command))
+        const params = await this.localProvider()!.getNewTabParameters(local as any)
+        return params
     }
 
     getSuggestedName (profile: SerialProfile): string {

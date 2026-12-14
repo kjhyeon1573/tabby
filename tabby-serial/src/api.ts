@@ -14,6 +14,8 @@ export interface SerialProfile extends ConnectableTerminalProfile {
 export interface SerialProfileOptions extends StreamProcessingOptions, LoginScriptsOptions {
     port: string
     baudrate: number | null
+    /** Run the port inside this tmux session through `serial.tmuxCommand` instead of in Tabby (FTDI ports) */
+    tmuxSession?: string
     databits: 5 | 6 | 7 | 8
     stopbits: 1 | 1.5 | 2
     parity: string
