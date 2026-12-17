@@ -1017,9 +1017,10 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
     private async recoverContainer (root: SplitContainer, state: any) {
         const children: (SplitContainer | BaseTabComponent)[] = []
         root.orientation = state.orientation
-        root.ratios = state.ratios
+        // Only the panes that come back keep their share; a leftover ratio would leave blank space
+        root.ratios = []
         root.children = children
-        for (const childState of state.children) {
+        for (const [index, childState] of state.children.entries()) {
             if (!childState) {
                 continue
             }
@@ -1027,20 +1028,17 @@ export class SplitTabComponent extends BaseTabComponent implements AfterViewInit
                 const child = new SplitContainer()
                 await this.recoverContainer(child, childState)
                 children.push(child)
+                root.ratios.push(state.ratios[index] ?? 1)
             } else {
                 const recovered = await this.tabRecovery.recoverTab(childState)
                 if (recovered) {
                     const tab = this.tabsService.create(recovered)
                     children.push(tab)
+                    root.ratios.push(state.ratios[index] ?? 1)
                     tab.parent = this
                     this.attachTabView(tab)
-                } else {
-                    state.ratios.splice(state.children.indexOf(childState), 0)
                 }
             }
-        }
-        while (root.ratios.length < root.children.length) {
-            root.ratios.push(1)
         }
         root.normalize()
     }
