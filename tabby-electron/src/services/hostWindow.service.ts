@@ -133,6 +133,12 @@ export class ElectronHostWindow extends HostWindowService {
     }
 
     requestAttention (critical = false): void {
+        if (process.platform !== 'darwin') {
+            // Elsewhere this is a taskbar flash, which the main process of every release can do;
+            // a Tabby whose app.asar predates 'window-request-attention' would ignore that message
+            this.electron.ipcRenderer.send('window-flash-frame')
+            return
+        }
         this.electron.ipcRenderer.send('window-request-attention', critical)
     }
 }
