@@ -11,7 +11,9 @@
 #
 # The sidebar clears @tabby-attention itself once the session's tab is looked at, and
 # ignores @tabby-working once the session stops producing output (an interrupted reply).
-# The hooks do nothing when Claude is not running inside tmux.
+# A conversation sent to the background runs under Claude's daemon, without $TMUX_PANE. The
+# hooks then look in Claude's session records (an undocumented format) for the terminal that
+# is showing it. They do nothing when there is none, or when Claude runs outside tmux.
 #
 # Usage: install-tabby-attention-hooks.sh [--uninstall]
 # Works on macOS and Linux; needs python3. Edits $CLAUDE_CONFIG_DIR/settings.json
@@ -22,7 +24,7 @@ mode=install
 case "${1:-}" in
     --uninstall) mode=uninstall ;;
     '') ;;
-    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
 
@@ -44,9 +46,17 @@ import json, os, sys
 
 path, mode = sys.argv[1], sys.argv[2]
 MARKER = '@tabby-attention'
+# session_id (hook input) -> jobId (background record) -> pane of the terminal that parked that job
+FIND_PANE = (
+    'p=$TMUX_PANE; [ -n "$p" ] || { d="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"; '
+    """s=$(grep -o '"session_id" *: *"[0-9a-f-]*' | head -n1 | sed 's/.*"//'); """
+    """[ -n "$s" ] && j=$(sed -n '/"sessionId" *: *"'"$s"'"/s/.*"jobId" *: *"\\([0-9a-f]*\\)".*/\\1/p' "$d"/*.json | head -n1); """
+    """[ -n "$j" ] && p=$(sed -n '/"parkedJobId" *: *"'"$j"'"/s/.*"tmux" *: *"[^"]*\\(%[0-9]*\\)".*/\\1/p' "$d"/*.json | head -n1); """
+    '} 2>/dev/null; '
+)
 def tmux(*commands):
-    chained = " ';' ".join('set-option -t "$TMUX_PANE" ' + c for c in commands)
-    return '[ -n "$TMUX_PANE" ] && tmux ' + chained + ' >/dev/null 2>&1; exit 0'
+    chained = " ';' ".join('set-option -t "$p" ' + c for c in commands)
+    return FIND_PANE + '[ -n "$p" ] && tmux ' + chained + ' >/dev/null 2>&1; exit 0'
 DONE = tmux('-u @tabby-working', '@tabby-attention 1')
 START = tmux('@tabby-working 1', '-u @tabby-attention')
 WANTED = {'Stop': DONE, 'Notification': DONE, 'UserPromptSubmit': START, 'PreToolUse': START}
