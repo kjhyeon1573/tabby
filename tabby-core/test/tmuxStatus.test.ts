@@ -16,9 +16,7 @@ test('parseTmuxSessionList reads the flags, the activity time and a cwd with tab
         name: '2', cwd: '/home/u/a\tb', currentCommand: 'claude', shellPID: 13018,
         attention: false, working: false, background: true, activityAt: 1797514378000,
     })
-    const main = sessions.get('main')
-    assert.equal(main?.attention, true)
-    assert.equal(main?.working, false)
-    assert.equal(main?.background, false)
+    const { attention, working, background } = sessions.get('main') ?? {}
+    assert.deepEqual({ attention, working, background }, { attention: true, working: false, background: false })
     assert.equal(sessions.has('short'), false)
 })
