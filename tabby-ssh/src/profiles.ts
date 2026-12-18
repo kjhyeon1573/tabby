@@ -175,6 +175,7 @@ export class SSHProfilesService extends QuickConnectProfileProvider<SSHProfile> 
             detail: cwd || undefined,
             attention: info.attention,
             working: info.working && state.now - info.activityAt < TMUX_WORKING_ACTIVITY_TIMEOUT_MS,
+            background: info.background,
             busy: isTmuxJobCommand(info.currentCommand),
         }
     }

@@ -16,6 +16,13 @@ export const TMUX_ATTENTION_OPTION = '@tabby-attention'
 export const TMUX_WORKING_OPTION = '@tabby-working'
 
 /**
+ * tmux session option set while background work started in the session is still running after
+ * the foreground finished, e.g. from a Claude Code Stop hook whose input lists background tasks
+ * (unset by the Stop hook that finds none). Unlike @tabby-working it does not need output.
+ */
+export const TMUX_BACKGROUND_OPTION = '@tabby-background'
+
+/**
  * @tabby-working only counts while the session keeps producing output (Claude's spinner redraws
  * constantly), so an interrupted reply that never reaches the Stop hook stops showing as working
  */
@@ -38,7 +45,7 @@ export const TMUX_INTERACTIVE_COMMANDS = new Set([
 ])
 
 /** One tab-separated line per session for `tmux list-sessions -F`, read back by parseTmuxSessionList */
-export const TMUX_LIST_SESSIONS_FORMAT = `#S\t#{pane_pid}\t#{pane_current_command}\t#{${TMUX_ATTENTION_OPTION}}\t#{${TMUX_WORKING_OPTION}}\t#{window_activity}\t#{pane_current_path}`
+export const TMUX_LIST_SESSIONS_FORMAT = `#S\t#{pane_pid}\t#{pane_current_command}\t#{${TMUX_ATTENTION_OPTION}}\t#{${TMUX_WORKING_OPTION}}\t#{${TMUX_BACKGROUND_OPTION}}\t#{window_activity}\t#{pane_current_path}`
 
 /** State of a tmux session's active pane, as listed by TMUX_LIST_SESSIONS_FORMAT */
 export interface TmuxSessionState {
@@ -48,6 +55,7 @@ export interface TmuxSessionState {
     shellPID: number
     attention: boolean
     working: boolean
+    background: boolean
     /** Unix time (ms, on the clock of the machine running tmux) of the window's last output */
     activityAt: number
 }
@@ -60,10 +68,10 @@ export function parseTmuxSessionList (stdout: string, commandName: (command: str
     const sessions = new Map<string, TmuxSessionState>()
     for (const line of stdout.split(/\r?\n/).filter(x => x)) {
         const fields = line.split('\t')
-        if (fields.length < 6) {
+        if (fields.length < 7) {
             continue
         }
-        const [name, pid, currentCommand, attention, working, activity, ...rest] = fields
+        const [name, pid, currentCommand, attention, working, background, activity, ...rest] = fields
         sessions.set(name, {
             name,
             cwd: rest.join('\t'),
@@ -71,6 +79,7 @@ export function parseTmuxSessionList (stdout: string, commandName: (command: str
             shellPID: parseInt(pid),
             attention: !!attention && attention !== '0',
             working: !!working && working !== '0',
+            background: !!background && background !== '0',
             activityAt: parseInt(activity) * 1000 || 0,
         })
     }

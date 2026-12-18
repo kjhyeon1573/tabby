@@ -7,7 +7,13 @@
 #   PreToolUse          -> set @tabby-working, unset @tabby-attention  (icon breathes; PreToolUse
 #                          also covers turns that start without a prompt, e.g. when a
 #                          background task reports back)
-#   Stop, Notification  -> unset @tabby-working, set @tabby-attention  (icon bounces)
+#   Stop                -> unset @tabby-working, then either
+#                            set @tabby-background  (background shells / agents still run: the
+#                                                    icon gets a dot instead of bouncing), or
+#                            unset @tabby-background, set @tabby-attention  (icon bounces)
+#   Notification        -> unset @tabby-working, set @tabby-attention  (a permission prompt or
+#                          question; the reminder Claude sends after a minute idle is skipped)
+#   SessionEnd          -> unset @tabby-working and @tabby-background
 #
 # The sidebar clears @tabby-attention itself once the session's tab is looked at, and
 # ignores @tabby-working once the session stops producing output (an interrupted reply).
@@ -24,7 +30,7 @@ mode=install
 case "${1:-}" in
     --uninstall) mode=uninstall ;;
     '') ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
 esac
 
@@ -45,21 +51,30 @@ python3 - "$settings" "$mode" <<'PY'
 import json, os, sys
 
 path, mode = sys.argv[1], sys.argv[2]
-MARKER = '@tabby-attention'
-# session_id (hook input) -> jobId (background record) -> pane of the terminal that parked that job
+MARKERS = ('@tabby-attention', '@tabby-working', '@tabby-background')
+# The hook input is read once into $i. Without $TMUX_PANE (a conversation sent to the background)
+# session_id -> jobId (background record) -> pane of the terminal that parked that job.
 FIND_PANE = (
-    'p=$TMUX_PANE; [ -n "$p" ] || { d="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"; '
-    """s=$(grep -o '"session_id" *: *"[0-9a-f-]*' | head -n1 | sed 's/.*"//'); """
+    'i=$(cat); p=$TMUX_PANE; [ -n "$p" ] || { d="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions"; '
+    """s=$(printf '%s' "$i" | grep -o '"session_id" *: *"[0-9a-f-]*' | head -n1 | sed 's/.*"//'); j=; """
     """[ -n "$s" ] && j=$(sed -n '/"sessionId" *: *"'"$s"'"/s/.*"jobId" *: *"\\([0-9a-f]*\\)".*/\\1/p' "$d"/*.json | head -n1); """
     """[ -n "$j" ] && p=$(sed -n '/"parkedJobId" *: *"'"$j"'"/s/.*"tmux" *: *"[^"]*\\(%[0-9]*\\)".*/\\1/p' "$d"/*.json | head -n1); """
-    '} 2>/dev/null; '
+    '} 2>/dev/null; [ -n "$p" ] || exit 0; '
 )
 def tmux(*commands):
-    chained = " ';' ".join('set-option -t "$p" ' + c for c in commands)
-    return FIND_PANE + '[ -n "$p" ] && tmux ' + chained + ' >/dev/null 2>&1; exit 0'
-DONE = tmux('-u @tabby-working', '@tabby-attention 1')
-START = tmux('@tabby-working 1', '-u @tabby-attention')
-WANTED = {'Stop': DONE, 'Notification': DONE, 'UserPromptSubmit': START, 'PreToolUse': START}
+    return 'tmux ' + " ';' ".join('set-option -t "$p" ' + c for c in commands) + ' >/dev/null 2>&1'
+def hook(body):
+    return FIND_PANE + body + '; exit 0'
+# a non-empty background_tasks array in the Stop input means work still runs
+HAS_BACKGROUND = """printf '%s' "$i" | grep -q '"background_tasks" *: *\\[ *[^] ]'"""
+IDLE_REMINDER = """printf '%s' "$i" | grep -q '"notification_type" *: *"idle_prompt"'"""
+STOP = hook('if ' + HAS_BACKGROUND + '; then '
+            + tmux('-u @tabby-working', '@tabby-background 1') + '; else '
+            + tmux('-u @tabby-working', '-u @tabby-background', '@tabby-attention 1') + '; fi')
+NOTIFY = hook(IDLE_REMINDER + ' || ' + tmux('-u @tabby-working', '@tabby-attention 1'))
+START = hook(tmux('@tabby-working 1', '-u @tabby-attention'))
+END = hook(tmux('-u @tabby-working', '-u @tabby-background'))
+WANTED = {'Stop': STOP, 'Notification': NOTIFY, 'UserPromptSubmit': START, 'PreToolUse': START, 'SessionEnd': END}
 
 settings = {}
 if os.path.exists(path) and os.path.getsize(path) > 0:
@@ -71,7 +86,7 @@ hooks = settings.setdefault('hooks', {})
 for event in list(hooks):
     groups = []
     for group in hooks[event]:
-        group['hooks'] = [h for h in group.get('hooks', []) if MARKER not in h.get('command', '')]
+        group['hooks'] = [h for h in group.get('hooks', []) if not any(m in h.get('command', '') for m in MARKERS)]
         if group['hooks']:
             groups.append(group)
     if groups:

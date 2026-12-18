@@ -163,6 +163,25 @@ input {
             animation: profile-working-breathe 2.4s ease-in-out infinite;
         }
 
+        // a small dot on the icon while background work started there is still running
+        // (backgroundProfiles / groupHasBackground); it stays when the tab is looked at
+        > .fw-20.background {
+            position: relative;
+
+            &::after {
+                content: '';
+                position: absolute;
+                right: -1px;
+                bottom: 1px;
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: var(--bs-blue);
+                box-shadow: 0 0 0 1.5px var(--theme-secondary);
+                animation: profile-background-pulse 2s ease-in-out infinite;
+            }
+        }
+
         // the "Quick connect" heading above the rows built from the filter text
         &.quick-connect-header {
             cursor: default;
@@ -224,6 +243,11 @@ input {
 @keyframes profile-working-breathe {
     0%, 100% { opacity: 1; }
     50% { opacity: .3; }
+}
+
+@keyframes profile-background-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .45; }
 }
 
 @keyframes profile-attention-pulse {

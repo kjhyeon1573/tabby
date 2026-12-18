@@ -130,6 +130,7 @@ export class LocalProfilesService extends ProfileProvider<LocalProfile> {
         const flags = {
             attention: info.attention,
             working: info.working && Date.now() - await this.getLastOutputTime(command, session, info) < TMUX_WORKING_ACTIVITY_TIMEOUT_MS,
+            background: info.background,
             busy: isTmuxJobCommand(info.currentCommand),
         }
         if (info.sshDestination) {

@@ -65,6 +65,8 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
     attentionProfiles: Record<string, boolean|undefined> = {}
     /** Profiles whose icon breathes while something is in progress in them */
     workingProfiles: Record<string, boolean|undefined> = {}
+    /** Profiles with background work still running, marked with a dot */
+    backgroundProfiles: Record<string, boolean|undefined> = {}
     /** When each profile's current foreground program was first seen running */
     private busySince = new Map<string, number>()
     /** Profiles whose long-running program has finished while their tab was not being looked at */
@@ -790,6 +792,7 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
         const viewed = this.viewedProfileIDs()
         const attention: Record<string, boolean> = {}
         const working: Record<string, boolean> = {}
+        const background: Record<string, boolean> = {}
         for (const profile of profiles) {
             const id = profile.id
             if (!id) {
@@ -818,6 +821,9 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
             if (status.working) {
                 working[id] = true
             }
+            if (status.background) {
+                background[id] = true
+            }
 
             if (viewed.has(id)) {
                 this.finishedRuns.delete(id)
@@ -834,6 +840,7 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
         const newlyAsking = Object.keys(attention).some(id => !this.attentionProfiles[id])
         this.attentionProfiles = attention
         this.workingProfiles = working
+        this.backgroundProfiles = background
         if (newlyAsking) {
             this.bounceDock()
         }
@@ -897,6 +904,11 @@ export class ProfileTreeComponent extends BaseComponent implements AfterViewChec
     /** ...and breathes when any profile inside it is working (and none bounces) */
     groupIsWorking (group: PartialProfileGroup<CollapsableProfileGroup>): boolean {
         return !this.groupHasAttention(group) && this.collapsedGroupHas(group, this.workingProfiles)
+    }
+
+    /** ...and carries the dot when any profile inside it has background work running */
+    groupHasBackground (group: PartialProfileGroup<CollapsableProfileGroup>): boolean {
+        return this.collapsedGroupHas(group, this.backgroundProfiles)
     }
 
     private collapsedGroupHas (group: PartialProfileGroup<CollapsableProfileGroup>, flags: Record<string, boolean|undefined>): boolean {
